@@ -9,6 +9,8 @@ htmlcov/
 
 node_modules/
 web/dist/
+web/coverage/
+*.log
 
 .env
 .env.*
@@ -23,4 +25,5 @@ server/var/
 .DS_Store
 Thumbs.db
 .idea/
+.vscode/
 *.swp
