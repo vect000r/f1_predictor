@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from predictor.domain import RESULT_SESSION_KINDS, DataSource, SessionKind
 from predictor.settings import Settings, get_settings
@@ -54,6 +55,19 @@ def test_empty_static_dir_stays_unset(monkeypatch):
     monkeypatch.setenv("STATIC_DIR", "")
 
     assert Settings(_env_file=None).static_dir is None
+
+
+def test_log_level_is_upper_cased(monkeypatch):
+    monkeypatch.setenv("LOG_LEVEL", "debug")
+
+    assert Settings(_env_file=None).log_level == "DEBUG"
+
+
+def test_invalid_log_level_is_rejected(monkeypatch):
+    monkeypatch.setenv("LOG_LEVEL", "verbose")
+
+    with pytest.raises(ValidationError, match="log_level"):
+        Settings(_env_file=None)
 
 
 def test_env_file_is_read(tmp_path):
