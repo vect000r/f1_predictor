@@ -19,5 +19,18 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^\\.{1,2}/.*\\.(ts|tsx)$',
+              message: 'Import local modules without a file extension.',
+            },
+          ],
+        },
+      ],
+    },
   },
 ])
