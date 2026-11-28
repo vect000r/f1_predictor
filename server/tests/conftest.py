@@ -1,6 +1,7 @@
 import pytest
 
-from predictor.db.engine import create_db_engine
+from predictor.db.engine import create_db_engine, make_session_factory
+from predictor.db.models import Base
 from predictor.settings import get_settings
 
 
@@ -22,3 +23,12 @@ def engine(database_url):
     db_engine = create_db_engine(database_url)
     yield db_engine
     db_engine.dispose()
+
+
+@pytest.fixture
+def db_session(engine):
+    Base.metadata.create_all(engine)
+    session = make_session_factory(engine)()
+    yield session
+    session.rollback()
+    session.close()
