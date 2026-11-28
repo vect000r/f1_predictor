@@ -17,23 +17,16 @@ def fill_path_parameters(path):
     return re.sub(r"\{[^}]+\}", DUMMY_PATH_VALUE, path)
 
 
-def test_the_schema_is_not_empty_and_lists_the_health_check(client):
+def test_the_schema_lists_the_health_check_and_only_read_operations(client):
     paths = schema_paths(client)
 
-    assert paths
     assert "/healthz" in paths
-
-
-def test_every_schema_path_offers_only_read_operations(client):
-    for path, operations in schema_paths(client).items():
+    for path, operations in paths.items():
         assert set(operations) & HTTP_OPERATIONS <= READ_OPERATIONS, path
 
 
 @pytest.mark.parametrize("method", WRITE_METHODS)
 def test_write_methods_are_rejected_on_every_schema_path(client, method):
-    paths = schema_paths(client)
-
-    assert paths
-    for path in paths:
+    for path in schema_paths(client):
         response = client.request(method, fill_path_parameters(path))
         assert response.status_code in REJECTED_STATUS_CODES, f"{method} {path}"

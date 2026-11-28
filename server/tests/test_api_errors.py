@@ -2,7 +2,6 @@ from pathlib import Path
 
 import pytest
 from fastapi import APIRouter, Depends
-from fastapi.testclient import TestClient
 
 import predictor.api
 from predictor.api.deps import season_year
@@ -13,10 +12,8 @@ from predictor.api.schemas.common import (
     DriverRef,
     SessionRef,
 )
-from predictor.db.models import Base, Season
+from predictor.db.models import Season
 from predictor.domain import SessionKind
-from predictor.main import create_app
-from predictor.settings import Settings
 from predictor.web import SECURITY_HEADERS
 
 SECRET_TEXT = "secret detail"
@@ -58,12 +55,9 @@ def build_probe_router():
 
 
 @pytest.fixture
-def probe_client(database_url):
-    app = create_app(Settings(_env_file=None, database_url=database_url))
-    Base.metadata.create_all(app.state.engine)
-    app.include_router(build_probe_router(), prefix="/api/probe")
-    with TestClient(app, raise_server_exceptions=False) as test_client:
-        yield test_client
+def probe_client(client):
+    client.app.include_router(build_probe_router(), prefix="/api/probe")
+    return client
 
 
 def test_unhandled_errors_return_the_generic_body_with_security_headers(probe_client):
@@ -84,11 +78,10 @@ def test_validation_errors_do_not_echo_the_input(probe_client):
     assert all(set(error) == {"type", "loc", "msg"} for error in response.json()["detail"])
 
 
-def test_season_year_rejects_years_below_the_minimum_and_unknown_seasons(probe_client):
+def test_season_year_rejects_years_below_the_minimum_and_unknown_seasons(probe_client, db):
     minimum = probe_client.app.state.settings.min_season
-    with probe_client.app.state.session_factory() as session:
-        session.add_all([Season(year=minimum - 1), Season(year=minimum)])
-        session.commit()
+    db.add_all([Season(year=minimum - 1), Season(year=minimum)])
+    db.flush()
 
     assert probe_client.get(f"/api/probe/season/{minimum}").json() == {"year": minimum}
     for year in (minimum - 1, minimum + 5):
