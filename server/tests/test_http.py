@@ -179,6 +179,21 @@ def test_decoding_errors_raise_response_error_without_retrying():
     assert "bad gzip" not in str(error.value)
 
 
+def test_decoding_failure_logs_one_attempt_line_without_sensitive_values(caplog):
+    client, requests = build_client([httpx.DecodingError(SECRET_BODY)], FakeClock())
+    client._client.headers["X-Secret-Header"] = SECRET_HEADER
+
+    with caplog.at_level(logging.INFO), pytest.raises(SourceResponseError):
+        client.get_json("/races", {"season": 2031, "limit": SECRET_PARAM})
+
+    assert len(requests) == 1
+    assert caplog.messages == ["source=jolpica path=/races outcome=DecodingError attempt=1"]
+    assert {record.levelno for record in caplog.records} == {logging.INFO}
+    logged = caplog.text.lower()
+    for forbidden in ("2031", "limit", SECRET_PARAM, "x-secret-header", SECRET_HEADER, SECRET_BODY):
+        assert forbidden.lower() not in logged
+
+
 def test_exhausted_retries_raise_unavailable_without_leaking_the_body():
     clock = FakeClock()
     responses = [httpx.Response(503, text=SECRET_BODY) for _ in range(3)]

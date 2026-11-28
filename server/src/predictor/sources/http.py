@@ -115,10 +115,14 @@ class ApiClient:
         response = None
         for attempt in range(1, self._max_attempts + 1):
             self._rate_limiter.acquire()
-            response, outcome = self._send(path, params)
-            logger.info(
-                "source=%s path=%s outcome=%s attempt=%d", self._source, path, outcome, attempt
-            )
+            try:
+                response, outcome = self._send(path, params)
+            except httpx.DecodingError as error:
+                self._log_attempt(path, type(error).__name__, attempt)
+                raise SourceResponseError(
+                    self._source, f"{self._source} returned an undecodable body for {path}"
+                ) from None
+            self._log_attempt(path, outcome, attempt)
             if not self._is_retryable(response):
                 return self._parse(path, response, attempt)
             if attempt < self._max_attempts:
@@ -145,13 +149,12 @@ class ApiClient:
     ) -> tuple[httpx.Response | None, str]:
         try:
             response = self._client.get(path, params=params)
-        except httpx.DecodingError:
-            raise SourceResponseError(
-                self._source, f"{self._source} returned an undecodable body for {path}"
-            ) from None
         except (httpx.TimeoutException, httpx.TransportError) as error:
             return None, type(error).__name__
         return response, str(response.status_code)
+
+    def _log_attempt(self, path: str, outcome: str, attempt: int) -> None:
+        logger.info("source=%s path=%s outcome=%s attempt=%d", self._source, path, outcome, attempt)
 
     @staticmethod
     def _is_retryable(response: httpx.Response | None) -> bool:
