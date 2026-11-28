@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 from datetime import timedelta
 
+ZERO = timedelta(0)
+LAST_HOUR = 23
+
 
 @dataclass(frozen=True)
 class SyncPolicy:
@@ -14,3 +17,18 @@ class SyncPolicy:
     correction_rounds: int = 2
     correction_interval: timedelta = timedelta(hours=24)
     full_resync_interval: timedelta = timedelta(days=7)
+
+    def __post_init__(self) -> None:
+        intervals = (
+            *self.checkpoint_offsets,
+            self.session_window,
+            self.missing_retry_interval,
+            self.in_season_schedule_refresh,
+            self.off_season_schedule_refresh,
+            self.correction_interval,
+            self.full_resync_interval,
+        )
+        if not self.checkpoint_offsets or any(interval <= ZERO for interval in intervals):
+            raise ValueError("checkpoint offsets and intervals must be positive")
+        if not 0 <= self.next_day_hour_utc <= LAST_HOUR:
+            raise ValueError("next_day_hour_utc must be between 0 and 23")

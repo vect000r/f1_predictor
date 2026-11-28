@@ -1,4 +1,4 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -60,6 +60,7 @@ KEY_TEMPLATES = {
     TaskKind.STANDINGS: "standings:{season}:{round}",
     TaskKind.ROUND_CORRECTIONS: "corrections:{season}:{round}",
 }
+COVERED_BY_FULL = (TaskKind.SESSION_RESULTS, TaskKind.STANDINGS, TaskKind.ROUND_CORRECTIONS)
 DEFAULT_POLICY = SyncPolicy()
 
 
@@ -69,6 +70,10 @@ def make_task(kind, season=None, round=None, session_kind=None) -> SyncTask:
 
 
 CURRENT_SCHEDULE = make_task(TaskKind.SCHEDULE_CURRENT)
+
+
+def full_tasks(seasons: Iterable[int]) -> list[SyncTask]:
+    return [CURRENT_SCHEDULE, *(make_task(TaskKind.SEASON_FULL, year) for year in seasons)]
 
 
 def plan_tasks(
@@ -84,8 +89,10 @@ def plan_tasks(
     tasks = [
         *_schedule_tasks(now, races, states, min_season, policy),
         *_session_tasks(now, races, states, durations, policy),
+        *_correction_tasks(now, races, states, durations, policy),
+        *_full_resync_tasks(now, races, states, policy),
     ]
-    return list({task.key: task for task in tasks}.values())
+    return _finalize(tasks)
 
 
 def _state(states: Mapping[str, TaskState], task: SyncTask) -> TaskState:
@@ -162,4 +169,46 @@ def _missing_retry_due(state, session, now, policy) -> bool:
         not session.has_results
         and attempt is not None
         and now - attempt >= policy.missing_retry_interval
+    )
+
+
+def _race_end(race: RaceView, durations: Mapping[SessionKind, timedelta]) -> datetime | None:
+    starts = [s.starts_at for s in race.sessions if s.kind == SessionKind.RACE and s.starts_at]
+    return starts[0] + durations[SessionKind.RACE] if starts else None
+
+
+def _correction_tasks(now, races, states, durations, policy) -> list[SyncTask]:
+    earliest = now - timedelta(days=policy.correction_days)
+    recent = []
+    for race in races:
+        end = _race_end(race, durations)
+        if race.completed and not race.cancelled and end is not None and earliest <= end <= now:
+            recent.append((end, race))
+    recent.sort(key=lambda item: item[0], reverse=True)
+    latest = recent[: policy.correction_rounds]
+    candidates = [make_task(TaskKind.ROUND_CORRECTIONS, r.season, r.round) for _, r in latest]
+    return [t for t in candidates if _is_stale(_state(states, t), now, policy.correction_interval)]
+
+
+def _full_resync_tasks(now, races, states, policy) -> list[SyncTask]:
+    completed_seasons = {race.season for race in races if race.completed}
+    if not completed_seasons:
+        return []
+    task = make_task(TaskKind.SEASON_FULL, max(completed_seasons))
+    last_success = _state(states, task).last_success_at
+    due = last_success is not None and now - last_success >= policy.full_resync_interval
+    return [task] if due else []
+
+
+def _finalize(tasks: list[SyncTask]) -> list[SyncTask]:
+    fully_synced = {task.season for task in tasks if task.kind == TaskKind.SEASON_FULL}
+    kept = {
+        task.key: task
+        for task in tasks
+        if task.kind not in COVERED_BY_FULL or task.season not in fully_synced
+    }
+    kind_order = list(TaskKind)
+    return sorted(
+        kept.values(),
+        key=lambda t: (kind_order.index(t.kind), t.season or 0, t.round or 0, t.key),
     )
