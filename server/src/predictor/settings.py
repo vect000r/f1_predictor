@@ -1,0 +1,41 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
+
+    database_url: str = "sqlite:///./var/app.db"
+    static_dir: Path | None = None
+    min_season: int = 2026
+    sync_enabled: bool = False
+    sync_interval_minutes: int = 60
+    sync_startup_delay_seconds: int = 10
+    user_agent: str = "GridPredictor/1.0"
+    jolpica_base_url: str = "https://api.jolpi.ca/ergast/f1"
+    openf1_base_url: str = "https://api.openf1.org/v1"
+    http_timeout_seconds: float = 10
+    http_max_attempts: int = 3
+    jolpica_max_per_second: int = 3
+    jolpica_max_per_hour: int = 400
+    openf1_max_per_second: int = 2
+    openf1_max_per_minute: int = 25
+    qualifying_duration_minutes: int = 60
+    sprint_duration_minutes: int = 60
+    race_duration_minutes: int = 120
+    race_form_window: int = 5
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def normalize_log_level(cls, value: object) -> object:
+        return value.upper() if isinstance(value, str) else value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
