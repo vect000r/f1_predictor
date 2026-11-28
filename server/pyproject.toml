@@ -28,6 +28,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "ERA", "RUF"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning:fastapi.testclient"]
 
 [dependency-groups]
 dev = [
