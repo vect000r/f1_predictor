@@ -77,10 +77,13 @@ def test_env_file_is_read(tmp_path):
     assert Settings(_env_file=env_file).min_season == 2031
 
 
-def test_get_settings_is_cached():
+def test_get_settings_is_cached(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
     get_settings.cache_clear()
-
-    assert get_settings() is get_settings()
+    try:
+        assert get_settings() is get_settings()
+    finally:
+        get_settings.cache_clear()
 
 
 def test_session_kinds():
