@@ -24,7 +24,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
-    app.state.session_factory = make_session_factory(create_db_engine(settings.database_url))
+    app.state.engine = create_db_engine(settings.database_url)
+    app.state.session_factory = make_session_factory(app.state.engine)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

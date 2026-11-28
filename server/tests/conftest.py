@@ -1,24 +1,24 @@
 import pytest
-from sqlalchemy.orm import Session
 
-from predictor.db.engine import create_db_engine, make_session_factory
+from predictor.db.engine import create_db_engine
+from predictor.settings import get_settings
+
+
+@pytest.fixture
+def database_url(tmp_path):
+    return f"sqlite:///{tmp_path / 'test.db'}"
 
 
 @pytest.fixture(autouse=True)
-def isolated_database_url(monkeypatch, tmp_path):
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/app.db")
+def isolated_database_url(monkeypatch, database_url):
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture
-def engine(tmp_path):
-    db_engine = create_db_engine(f"sqlite:///{tmp_path}/test.db")
+def engine(database_url):
+    db_engine = create_db_engine(database_url)
     yield db_engine
     db_engine.dispose()
-
-
-@pytest.fixture
-def db_session(engine):
-    session: Session = make_session_factory(engine)()
-    yield session
-    session.rollback()
-    session.close()
