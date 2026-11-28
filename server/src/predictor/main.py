@@ -2,9 +2,13 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
 
 from predictor.logging_setup import configure_logging
 from predictor.settings import Settings, get_settings
+from predictor.web import SecurityHeadersMiddleware, mount_frontend
+
+GZIP_MINIMUM_SIZE = 1000
 
 
 @asynccontextmanager
@@ -23,9 +27,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
+    app.add_middleware(GZipMiddleware, minimum_size=GZIP_MINIMUM_SIZE)
+    app.add_middleware(SecurityHeadersMiddleware)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
+    mount_frontend(app, settings)
     return app
