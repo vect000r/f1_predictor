@@ -1,12 +1,16 @@
+import asyncio
 import logging
+from urllib.parse import unquote
 
 import pytest
+from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
 from predictor.main import create_app
 from predictor.settings import Settings
-from predictor.web import IMMUTABLE_CACHE_CONTROL, SECURITY_HEADERS
+from predictor.web import IMMUTABLE_CACHE_CONTROL, SECURITY_HEADERS, find_static_file
 
+SECRET_MARKER = "outside-the-static-dir"
 INDEX_HTML = "<html><body>spa</body></html>"
 ASSET_JS = "console.log('asset');" * 100
 
@@ -18,7 +22,8 @@ def static_dir(tmp_path):
     (root / "index.html").write_text(INDEX_HTML)
     (root / "assets" / "app.js").write_text(ASSET_JS)
     (root / "favicon.svg").write_text("<svg></svg>")
-    (tmp_path / "secret.txt").write_text("outside-the-static-dir")
+    (tmp_path / "secret.txt").write_text(SECRET_MARKER)
+    (root / "link.txt").symlink_to(tmp_path / "secret.txt")
     return root
 
 
@@ -76,7 +81,7 @@ def test_existing_routes_win_over_the_catch_all(client):
 def test_path_traversal_never_returns_outside_files(client, path):
     response = client.get(path)
 
-    assert "outside-the-static-dir" not in response.text
+    assert SECRET_MARKER not in response.text
 
 
 def test_security_headers_are_on_json_and_html_responses(client):
@@ -129,3 +134,129 @@ def test_missing_index_logs_a_warning_and_serves_nothing(tmp_path, caplog):
     assert client.get("/").status_code == 404
     assert client.get("/healthz").status_code == 200
     assert caplog.text.count("Frontend not served") == 1
+
+
+def call_asgi(app, raw_path):
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": unquote(raw_path),
+        "raw_path": raw_path.encode(),
+        "query_string": b"",
+        "headers": [],
+        "server": ("testserver", 80),
+        "client": ("testclient", 50000),
+    }
+    messages = []
+
+    async def run():
+        body_sent = False
+        never_set = asyncio.Event()
+
+        async def receive():
+            nonlocal body_sent
+            if body_sent:
+                await never_set.wait()
+            body_sent = True
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(message):
+            messages.append(message)
+
+        await app(scope, receive, send)
+
+    asyncio.run(run())
+    start = next(message for message in messages if message["type"] == "http.response.start")
+    headers = {name.decode().lower(): value.decode() for name, value in start["headers"]}
+    return start["status"], headers
+
+
+@pytest.mark.parametrize("raw_path", ["/a%00b", "/" + "x" * 5000, "/" + "x" * 5000 + "/y"])
+def test_odd_paths_never_crash_and_keep_security_headers(static_dir, raw_path):
+    app = create_app(Settings(_env_file=None, static_dir=static_dir))
+
+    status, headers = call_asgi(app, raw_path)
+
+    assert status in (200, 404)
+    for name, value in SECURITY_HEADERS.items():
+        assert headers[name.lower()] == value
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["../secret.txt", "..%2fsecret.txt", "assets/../../secret.txt", "/etc/passwd", "link.txt"],
+)
+def test_find_static_file_rejects_escapes(static_dir, path):
+    assert find_static_file(static_dir.resolve(), path) is None
+
+
+@pytest.mark.parametrize("path", ["a\x00b", "x" * 5000, "assets", ""])
+def test_find_static_file_treats_odd_input_as_not_a_file(static_dir, path):
+    assert find_static_file(static_dir.resolve(), path) is None
+
+
+def test_find_static_file_returns_existing_files(static_dir):
+    root = static_dir.resolve()
+
+    assert find_static_file(root, "favicon.svg") == root / "favicon.svg"
+
+
+@pytest.fixture
+def failing_app():
+    app = create_app(Settings(_env_file=None, static_dir=None))
+
+    @app.get("/boom")
+    def boom():
+        raise RuntimeError("secret detail")
+
+    @app.get("/stream")
+    def stream():
+        def chunks():
+            yield b"first"
+            raise RuntimeError("mid-stream")
+
+        return StreamingResponse(chunks())
+
+    return app
+
+
+def test_unhandled_errors_return_generic_json_with_security_headers(failing_app, caplog):
+    with caplog.at_level(logging.ERROR):
+        response = TestClient(failing_app).get("/boom")
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal Server Error"}
+    assert "secret detail" not in response.text
+    for name, value in SECURITY_HEADERS.items():
+        assert response.headers[name] == value
+    assert caplog.text.count("unhandled error") == 1
+
+
+def test_errors_after_the_response_started_are_re_raised(failing_app):
+    with pytest.raises(RuntimeError, match="mid-stream"):
+        TestClient(failing_app).get("/stream")
+
+
+def test_hsts_is_set_on_json_and_html_responses(client):
+    for path in ("/healthz", "/"):
+        assert client.get(path).headers["strict-transport-security"] == "max-age=31536000"
+
+
+def test_index_html_path_is_not_cached(client):
+    response = client.get("/index.html")
+
+    assert response.text == INDEX_HTML
+    assert response.headers["cache-control"] == "no-cache"
+
+
+def test_missing_assets_directory_warns_and_still_serves_index(tmp_path, caplog):
+    (tmp_path / "index.html").write_text(INDEX_HTML)
+
+    with caplog.at_level(logging.WARNING):
+        client = TestClient(create_app(Settings(_env_file=None, static_dir=tmp_path)))
+
+    assert client.get("/").text == INDEX_HTML
+    assert caplog.text.count("Frontend assets not served") == 1
