@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from predictor.db.engine import create_db_engine, make_session_factory
 from predictor.logging_setup import configure_logging
 from predictor.settings import Settings, get_settings
 
@@ -23,6 +24,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
+    app.state.engine = create_db_engine(settings.database_url)
+    app.state.session_factory = make_session_factory(app.state.engine)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

@@ -34,3 +34,12 @@ def test_settings_are_stored_on_app_state():
     settings = Settings(_env_file=None, min_season=2030)
 
     assert create_app(settings).state.settings is settings
+
+
+def test_app_exposes_a_session_factory(tmp_path):
+    settings = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path}/app.db")
+
+    session_factory = create_app(settings).state.session_factory
+
+    with session_factory() as session:
+        assert session.connection().exec_driver_sql("select 1").scalar() == 1
