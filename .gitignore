@@ -9,6 +9,7 @@ htmlcov/
 
 node_modules/
 web/dist/
+web/coverage/
 
 .env
 .env.*
