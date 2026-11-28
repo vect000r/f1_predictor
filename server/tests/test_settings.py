@@ -70,6 +70,26 @@ def test_invalid_log_level_is_rejected(monkeypatch):
         Settings(_env_file=None)
 
 
+POSITIVE_SETTINGS = [
+    "jolpica_max_per_second",
+    "jolpica_max_per_hour",
+    "openf1_max_per_second",
+    "openf1_max_per_minute",
+    "http_max_attempts",
+    "race_form_window",
+    "http_timeout_seconds",
+]
+
+
+@pytest.mark.parametrize("name", POSITIVE_SETTINGS)
+@pytest.mark.parametrize("value", ["0", "-1"])
+def test_non_positive_values_fail_at_startup(monkeypatch, name, value):
+    monkeypatch.setenv(name.upper(), value)
+
+    with pytest.raises(ValidationError, match=name):
+        Settings(_env_file=None)
+
+
 def test_env_file_is_read(tmp_path):
     env_file = tmp_path / ".env"
     env_file.write_text("MIN_SEASON=2031\nUNKNOWN_SETTING=1\n")

@@ -12,7 +12,9 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
+TOO_MANY_REQUESTS = 429
+SERVER_ERROR = 500
+PERMANENT_SERVER_ERRORS = frozenset({501, 505})
 MAX_RETRY_AFTER_SECONDS = 60.0
 MAX_BACKOFF_SECONDS = 30.0
 JITTER_SPAN_SECONDS = 0.5
@@ -42,6 +44,10 @@ class SourceResponseError(SourceError):
 class Window:
     max_requests: int
     seconds: float
+
+    def __post_init__(self) -> None:
+        if self.max_requests < 1 or self.seconds <= 0:
+            raise ValueError("a rate limit window needs a positive size and duration")
 
 
 class RateLimiter:
@@ -88,6 +94,8 @@ class ApiClient:
         sleep: Callable[[float], None] = time.sleep,
         jitter: Callable[[], float] = random.random,
     ) -> None:
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be at least 1")
         for name in QUIET_LOGGER_NAMES:
             logging.getLogger(name).setLevel(logging.WARNING)
         self._source = source
@@ -112,10 +120,11 @@ class ApiClient:
                 "source=%s path=%s outcome=%s attempt=%d", self._source, path, outcome, attempt
             )
             if not self._is_retryable(response):
-                return self._parse(path, response)
+                return self._parse(path, response, attempt)
             if attempt < self._max_attempts:
                 self._sleep(self._backoff_seconds(attempt, response))
-        raise SourceUnavailableError(self._source, self._unavailable_message(path, response))
+        message = self._unavailable_message(path, response, self._max_attempts)
+        raise SourceUnavailableError(self._source, message)
 
     def close(self) -> None:
         self._client.close()
@@ -136,23 +145,35 @@ class ApiClient:
     ) -> tuple[httpx.Response | None, str]:
         try:
             response = self._client.get(path, params=params)
+        except httpx.DecodingError:
+            raise SourceResponseError(
+                self._source, f"{self._source} returned an undecodable body for {path}"
+            ) from None
         except (httpx.TimeoutException, httpx.TransportError) as error:
             return None, type(error).__name__
         return response, str(response.status_code)
 
     @staticmethod
     def _is_retryable(response: httpx.Response | None) -> bool:
-        return response is None or response.status_code in RETRYABLE_STATUS_CODES
+        if response is None:
+            return True
+        status = response.status_code
+        if status == TOO_MANY_REQUESTS:
+            return True
+        return status >= SERVER_ERROR and status not in PERMANENT_SERVER_ERRORS
 
     def _backoff_seconds(self, attempt: int, response: httpx.Response | None) -> float:
         retry_after = response.headers.get("Retry-After", "") if response is not None else ""
-        if retry_after.isdigit():
+        if retry_after.isascii() and retry_after.isdigit():
             return min(float(retry_after), MAX_RETRY_AFTER_SECONDS)
         return min(2 ** (attempt - 1), MAX_BACKOFF_SECONDS) + self._jitter() * JITTER_SPAN_SECONDS
 
-    def _parse(self, path: str, response: httpx.Response) -> Any | None:
+    def _parse(self, path: str, response: httpx.Response, attempts: int) -> Any | None:
         if response.status_code == NOT_FOUND:
             return None
+        if response.status_code >= SERVER_ERROR:
+            message = self._unavailable_message(path, response, attempts)
+            raise SourceUnavailableError(self._source, message)
         if not response.is_success:
             raise SourceRequestError(
                 self._source,
@@ -165,8 +186,8 @@ class ApiClient:
                 self._source, f"{self._source} returned invalid JSON for {path}"
             ) from None
 
-    def _unavailable_message(self, path: str, response: httpx.Response | None) -> str:
-        message = f"{self._source} unavailable for {path} after {self._max_attempts} attempts"
-        if response is None:
-            return message
-        return f"{message} (last status {response.status_code})"
+    def _unavailable_message(
+        self, path: str, response: httpx.Response | None, attempts: int
+    ) -> str:
+        status = f", last status {response.status_code}" if response is not None else ""
+        return f"{self._source} unavailable for {path} (attempts: {attempts}{status})"
