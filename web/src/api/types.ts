@@ -1,6 +1,7 @@
+export type Phase = 'pre_season' | 'in_season' | 'off_season'
 export type SessionKind = 'qualifying' | 'sprint_qualifying' | 'sprint' | 'race'
 export type RaceStatus = 'upcoming' | 'in_progress' | 'completed' | 'cancelled'
-export type ResultSource = 'jolpica' | 'openf1'
+export type DataSource = 'jolpica' | 'openf1'
 
 export interface DriverRef {
   id: string
@@ -17,14 +18,22 @@ export interface ConstructorRef {
 export interface CircuitRef {
   id: string
   name: string
-  locality: string
-  country: string
+  locality: string | null
+  country: string | null
 }
 
 export interface SessionRef {
   kind: SessionKind
   starts_at: string | null
   has_results: boolean
+}
+
+export interface Health {
+  status: 'ok'
+}
+
+export interface ErrorBody {
+  detail: unknown
 }
 
 export interface NextEvent {
@@ -36,10 +45,10 @@ export interface NextEvent {
 }
 
 export interface StatusResponse {
-  phase: string
-  season: number
-  standings_season: number
-  latest_completed_round: number
+  phase: Phase
+  season: number | null
+  standings_season: number | null
+  latest_completed_round: number | null
   next_event: NextEvent | null
   last_sync_at: string | null
   last_sync_status: 'ok' | 'failed' | null
@@ -70,10 +79,10 @@ export interface ScheduleResponse {
 }
 
 export interface QualifyingRow {
-  position: number
+  position: number | null
   driver: DriverRef
   constructor: ConstructorRef
-  car_number: number
+  car_number: number | null
   q1: string | null
   q2: string | null
   q3: string | null
@@ -84,12 +93,12 @@ export interface ResultRow {
   position_text: string
   driver: DriverRef
   constructor: ConstructorRef
-  car_number: number
+  car_number: number | null
   grid: number | null
   points: number
   status: string | null
   laps: number | null
-  source: ResultSource
+  source: DataSource
 }
 
 export interface RaceResults {
@@ -118,7 +127,7 @@ export interface DriverStandingsResponse {
 }
 
 export interface ConstructorStandingRow {
-  position: number
+  position: number | null
   constructor: ConstructorRef
   points: number
   wins: number
@@ -126,7 +135,7 @@ export interface ConstructorStandingRow {
 
 export interface ConstructorStandingsResponse {
   season: number
-  round: number
+  round: number | null
   standings: ConstructorStandingRow[]
 }
 
@@ -151,7 +160,7 @@ export interface DriverListEntry {
   nationality: string | null
   permanent_number: number | null
   constructor: ConstructorRef | null
-  standing: { position: number; points: number } | null
+  standing: { position: number | null; points: number } | null
 }
 
 export interface DriversResponse {
@@ -165,7 +174,7 @@ export interface DriverSeasonResult {
   qualifying_position: number | null
   grid: number | null
   position: number | null
-  position_text: string
+  position_text: string | null
   points: number
   sprint_points: number | null
 }
@@ -176,7 +185,7 @@ export interface DriverDetail {
   nationality: string | null
   permanent_number: number | null
   constructors: ConstructorRef[]
-  standing: { position: number; points: number; wins: number } | null
+  standing: { position: number | null; points: number; wins: number } | null
   results: DriverSeasonResult[]
 }
 
@@ -196,9 +205,9 @@ export interface RaceBacktest {
 }
 
 export interface RacePredictionResponse {
-  season: number
-  round: number
-  race_name: string
+  season: number | null
+  round: number | null
+  race_name: string | null
   state: 'upcoming' | 'completed' | 'unavailable'
   unavailable_reason: 'no_races' | 'insufficient_data' | null
   basis: 'qualifying' | 'form' | null
@@ -222,7 +231,7 @@ export interface ChampionshipBacktest {
 }
 
 export interface ChampionshipPredictionResponse {
-  season: number
+  season: number | null
   state: 'projected' | 'final' | 'unavailable'
   unavailable_reason: 'no_completed_rounds' | 'no_data' | null
   after_round: number | null
