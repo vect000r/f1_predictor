@@ -1,8 +1,10 @@
 import pytest
+from fastapi.testclient import TestClient
 
 from predictor.db.engine import create_db_engine, make_session_factory
 from predictor.db.models import Base
-from predictor.settings import get_settings
+from predictor.main import create_app
+from predictor.settings import Settings, get_settings
 
 
 @pytest.fixture
@@ -29,6 +31,22 @@ def engine(database_url):
 def db_session(engine):
     Base.metadata.create_all(engine)
     session = make_session_factory(engine)()
+    yield session
+    session.rollback()
+    session.close()
+
+
+@pytest.fixture
+def client(database_url):
+    app = create_app(Settings(_env_file=None, database_url=database_url))
+    Base.metadata.create_all(app.state.engine)
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def db(client):
+    session = client.app.state.session_factory()
     yield session
     session.rollback()
     session.close()
