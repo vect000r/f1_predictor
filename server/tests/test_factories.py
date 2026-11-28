@@ -1,8 +1,10 @@
 import datetime as dt
 
+import pytest
 from sqlalchemy import select
 
 from factories import (
+    REFERENCE_TIME,
     make_circuit,
     make_constructor,
     make_constructor_standing,
@@ -46,19 +48,71 @@ def test_a_race_defaults_to_qualifying_and_race_sessions(db_session):
 
     assert set(sessions) == {SessionKind.QUALIFYING, SessionKind.RACE}
     assert sessions[SessionKind.RACE] == STARTS_AT
-    assert sessions[SessionKind.QUALIFYING] == STARTS_AT - dt.timedelta(days=1)
+    assert sessions[SessionKind.QUALIFYING] == STARTS_AT - dt.timedelta(hours=23)
     assert race.cancelled is False
 
 
-def test_race_date_comes_from_starts_at_or_the_given_date(db_session):
-    from_start = make_race(db_session, 2030, 1, starts_at=STARTS_AT)
-    given = make_race(db_session, 2030, 2, date=dt.date(2030, 6, 1))
-    derived = make_race(db_session, 2030, 3)
+def test_race_date_is_the_given_date_when_there_is_no_start(db_session):
+    race = make_race(db_session, 2030, 1, date=dt.date(2030, 6, 1))
 
-    assert from_start.date == STARTS_AT.date()
-    assert (given.date, given.starts_at) == (dt.date(2030, 6, 1), None)
-    assert derived.date.year == 2030
-    assert all(session.starts_at is None for session in given.sessions)
+    assert (race.date, race.starts_at) == (dt.date(2030, 6, 1), None)
+    assert all(session.starts_at is None for session in race.sessions)
+
+
+def test_race_date_is_the_utc_day_of_the_start(db_session):
+    race = make_race(db_session, 2030, 1, starts_at=STARTS_AT)
+
+    assert race.date == dt.date(2030, 5, 4)
+
+
+def test_race_date_uses_the_utc_day_for_other_time_zones(db_session):
+    late_evening = dt.datetime(2030, 5, 11, 23, 30, tzinfo=dt.timezone(dt.timedelta(hours=-5)))
+
+    race = make_race(db_session, 2030, 1, starts_at=late_evening)
+
+    assert race.date == dt.date(2030, 5, 12)
+
+
+def test_matching_date_and_start_are_accepted(db_session):
+    race = make_race(db_session, 2030, 1, starts_at=STARTS_AT, date=dt.date(2030, 5, 4))
+
+    assert race.date == dt.date(2030, 5, 4)
+
+
+def test_conflicting_date_and_start_are_rejected(db_session):
+    with pytest.raises(ValueError, match="date does not match starts_at"):
+        make_race(db_session, 2030, 1, starts_at=STARTS_AT, date=dt.date(2030, 5, 5))
+
+    assert db_session.scalars(select(Race)).all() == []
+
+
+def test_without_date_or_start_the_date_is_derived_from_season_and_round(db_session):
+    first = make_race(db_session, 2030, 1)
+    second = make_race(db_session, 2030, 2)
+
+    assert first.date == dt.date(2030, 1, 8)
+    assert second.date - first.date == dt.timedelta(days=7)
+
+
+def test_session_defaults_follow_a_sprint_weekend(db_session):
+    kinds = ("race", "qualifying", "sprint", "sprint_qualifying")
+
+    race = make_race(db_session, 2030, 1, starts_at=STARTS_AT, kinds=kinds)
+    times = {session.kind: session.starts_at for session in race.sessions}
+    ordered = [
+        times[SessionKind.SPRINT_QUALIFYING],
+        times[SessionKind.SPRINT],
+        times[SessionKind.QUALIFYING],
+        times[SessionKind.RACE],
+    ]
+
+    assert ordered == sorted(set(ordered))
+    assert ordered == [
+        STARTS_AT - dt.timedelta(days=2, hours=-2),
+        STARTS_AT - dt.timedelta(days=1, hours=3),
+        STARTS_AT - dt.timedelta(days=1, hours=-1),
+        STARTS_AT,
+    ]
 
 
 def test_kinds_and_cancelled_are_respected(db_session):
@@ -94,10 +148,30 @@ def test_result_for_a_missing_session_kind_adds_the_session(db_session):
     assert (result.position_text, result.source) == ("R", DataSource.OPENF1)
 
 
-def test_sync_run_defaults(db_session):
-    run = make_sync_run(db_session)
+def test_finished_sync_runs_have_a_finish_time_and_running_ones_do_not(db_session):
+    finished = make_sync_run(db_session)
     failed = make_sync_run(db_session, status="failed", tasks_failed=2, error_summary="boom")
+    running = make_sync_run(db_session, status="running")
 
-    assert run.status == "ok"
-    assert run.started_at is not None
+    assert finished.status == "ok"
+    assert finished.finished_at == finished.started_at + dt.timedelta(minutes=1)
+    assert failed.finished_at is not None
     assert (failed.tasks_failed, failed.error_summary) == (2, "boom")
+    assert running.finished_at is None
+
+
+def test_a_running_sync_run_cannot_have_a_finish_time(db_session):
+    with pytest.raises(ValueError):
+        make_sync_run(db_session, status="running", finished_at=REFERENCE_TIME)
+
+
+def test_defaults_do_not_depend_on_the_wall_clock(db_session):
+    race = make_race(db_session, 2030, 1)
+    driver, team = make_driver(db_session), make_constructor(db_session)
+
+    first = make_result(db_session, race, "race", driver, team, 1)
+    other = make_driver(db_session, "other_driver")
+    second = make_result(db_session, race, "race", other, team, 2)
+
+    assert first.updated_at == second.updated_at == REFERENCE_TIME
+    assert make_sync_run(db_session).started_at == REFERENCE_TIME

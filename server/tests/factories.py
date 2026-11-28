@@ -17,8 +17,16 @@ from predictor.domain import DataSource, SessionKind
 DEFAULT_KINDS = (SessionKind.QUALIFYING, SessionKind.RACE)
 DEFAULT_CIRCUIT_ID = "test_circuit"
 DAYS_BETWEEN_DEFAULT_ROUNDS = 7
-DAYS_BEFORE_RACE_FOR_OTHER_SESSIONS = 1
 RETIRED_POSITION_TEXT = "R"
+REFERENCE_TIME = dt.datetime(2030, 1, 1, tzinfo=dt.UTC)
+FINISHED_RUN_DURATION = dt.timedelta(minutes=1)
+RUNNING_STATUS = "running"
+SESSION_OFFSETS = {
+    SessionKind.SPRINT_QUALIFYING: dt.timedelta(days=-2, hours=2),
+    SessionKind.SPRINT: dt.timedelta(days=-1, hours=-3),
+    SessionKind.QUALIFYING: dt.timedelta(days=-1, hours=1),
+    SessionKind.RACE: dt.timedelta(0),
+}
 
 
 def save(db, row):
@@ -45,9 +53,18 @@ def default_race_date(season, round_number):
 
 
 def session_start(kind, race_start):
-    if race_start is None or kind is SessionKind.RACE:
-        return race_start
-    return race_start - dt.timedelta(days=DAYS_BEFORE_RACE_FOR_OTHER_SESSIONS)
+    if race_start is None:
+        return None
+    return race_start + SESSION_OFFSETS[kind]
+
+
+def resolve_race_date(season, round_number, starts_at, date):
+    if starts_at is None:
+        return date or default_race_date(season, round_number)
+    utc_day = starts_at.astimezone(dt.UTC).date()
+    if date is not None and date != utc_day:
+        raise ValueError("date does not match starts_at")
+    return utc_day
 
 
 def make_race(
@@ -61,9 +78,9 @@ def make_race(
     circuit=None,
     **extra,
 ):
+    race_date = resolve_race_date(season, round_number, starts_at, date)
     make_season(db, season)
     circuit = circuit or make_circuit(db)
-    race_date = date or (starts_at.date() if starts_at else default_race_date(season, round_number))
     fields = {"name": f"Round {round_number} Grand Prix", **extra}
     race = Race(
         season=season,
@@ -111,7 +128,7 @@ def make_result(db, race, kind, driver, constructor, position, points=0, source=
     race_session = find_or_add_session(db, race, kind)
     fields = {
         "position_text": str(position) if position is not None else RETIRED_POSITION_TEXT,
-        "updated_at": dt.datetime.now(dt.UTC),
+        "updated_at": REFERENCE_TIME,
         **extra,
     }
     return save(
@@ -162,5 +179,10 @@ def make_constructor_standing(db, season, round_number, constructor, position, p
 
 
 def make_sync_run(db, status="ok", started_at=None, finished_at=None, **extra):
-    started = started_at or dt.datetime.now(dt.UTC)
+    started = started_at or REFERENCE_TIME
+    if status == RUNNING_STATUS:
+        if finished_at is not None:
+            raise ValueError("a running sync run cannot have finished_at")
+    elif finished_at is None:
+        finished_at = started + FINISHED_RUN_DURATION
     return save(db, SyncRun(started_at=started, finished_at=finished_at, status=status, **extra))
