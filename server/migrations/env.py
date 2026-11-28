@@ -13,7 +13,7 @@ config = context.config
 if config.config_file_name is not None and config.attributes.get("configure_logger", True):
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
-assert hooks.strip_alembic_comments
+hooks.register()
 
 
 def render_item(type_, obj, autogen_context):
