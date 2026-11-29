@@ -1,0 +1,106 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderHook, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  useChampionshipPrediction,
+  useConstructorStandings,
+  useDriver,
+  useDriverStandings,
+  useDrivers,
+  useRace,
+  useRacePrediction,
+  useSchedule,
+  useSeasons,
+  useStandingsHistory,
+  useStatus,
+} from './queries'
+
+function stubFetch(status = 200) {
+  const fetchMock = vi.fn(async () => Response.json({ marker: 1 }, { status }))
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function wrapper({ children }: { children: ReactNode }) {
+  const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+const endpoints: [string, () => unknown, string][] = [
+  ['useStatus', () => useStatus(), '/api/status'],
+  ['useSeasons', () => useSeasons(), '/api/seasons'],
+  ['useSchedule', () => useSchedule(2031), '/api/seasons/2031/schedule'],
+  ['useRace', () => useRace(2031, 4), '/api/seasons/2031/races/4'],
+  ['useDriverStandings', () => useDriverStandings(2031), '/api/seasons/2031/standings/drivers'],
+  [
+    'useDriverStandings with a round',
+    () => useDriverStandings(2031, 4),
+    '/api/seasons/2031/standings/drivers?round=4',
+  ],
+  [
+    'useConstructorStandings',
+    () => useConstructorStandings(2031, 4),
+    '/api/seasons/2031/standings/constructors?round=4',
+  ],
+  [
+    'useStandingsHistory',
+    () => useStandingsHistory(2031),
+    '/api/seasons/2031/standings/drivers/history',
+  ],
+  ['useDrivers', () => useDrivers(2031), '/api/seasons/2031/drivers'],
+  ['useDriver', () => useDriver(2031, 'some_driver'), '/api/seasons/2031/drivers/some_driver'],
+  ['useRacePrediction', () => useRacePrediction(), '/api/predictions/race'],
+  [
+    'useRacePrediction with params',
+    () => useRacePrediction({ season: 2031, round: 4 }),
+    '/api/predictions/race?season=2031&round=4',
+  ],
+  [
+    'useChampionshipPrediction',
+    () => useChampionshipPrediction(2031),
+    '/api/predictions/championship?season=2031',
+  ],
+]
+
+describe('query hooks', () => {
+  it.each(endpoints)('%s requests the right URL', async (_name, useHook, url) => {
+    const fetchMock = stubFetch()
+
+    const { result } = renderHook(() => useHook(), { wrapper })
+
+    await waitFor(() => expect((result.current as { isSuccess: boolean }).isSuccess).toBe(true))
+    expect(fetchMock).toHaveBeenCalledWith(url, expect.objectContaining({ headers: expect.anything() }))
+  })
+
+  it('stays disabled while a required param is missing', async () => {
+    const fetchMock = stubFetch()
+
+    const { result } = renderHook(() => useRace(2031, undefined), { wrapper })
+
+    expect(result.current.fetchStatus).toBe('idle')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('does not retry a 404', async () => {
+    const fetchMock = stubFetch(404)
+
+    const { result } = renderHook(() => useSchedule(2031), { wrapper })
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries a server error once', async () => {
+    const fetchMock = stubFetch(500)
+
+    const { result } = renderHook(() => useSchedule(2031), { wrapper })
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+})
