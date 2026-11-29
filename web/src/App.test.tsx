@@ -12,7 +12,7 @@ const routes = [
   ['/drivers', 'Drivers'],
   ['/drivers/some_driver', 'Driver'],
   ['/predictions', 'Predictions'],
-  ['/about', 'About'],
+  ['/about', `About ${SITE_NAME}`],
   ['/no/such/page', 'Page not found'],
 ]
 
