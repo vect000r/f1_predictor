@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -38,12 +38,13 @@ def test_parse_race_reads_the_race_and_its_race_session():
     race = parse_race(make_race_row())
 
     assert (race.season, race.round, race.name) == (2030, 7, "Test Grand Prix")
+    assert race.date == date(2030, 5, 4)
     assert race.circuit == JolpicaCircuit("test_circuit", "Test Circuit", "Testville", "Testland")
     assert race.starts_at == datetime(2030, 5, 4, 13, 0, tzinfo=UTC)
     assert race.sessions == (JolpicaSession(SessionKind.RACE, race.starts_at),)
 
 
-def test_sprint_weekend_sessions_are_mapped_in_order():
+def test_sprint_weekend_sessions_are_sorted_by_start_time():
     row = make_race_row(
         Qualifying={"date": "2030-05-03", "time": "14:00:00Z"},
         SprintQualifying={"date": "2030-05-03", "time": "10:30:00Z"},
@@ -53,12 +54,12 @@ def test_sprint_weekend_sessions_are_mapped_in_order():
     race = parse_race(row)
 
     assert [session.kind for session in race.sessions] == [
-        SessionKind.QUALIFYING,
         SessionKind.SPRINT_QUALIFYING,
+        SessionKind.QUALIFYING,
         SessionKind.SPRINT,
         SessionKind.RACE,
     ]
-    assert race.sessions[1].starts_at == datetime(2030, 5, 3, 10, 30, tzinfo=UTC)
+    assert race.sessions[0].starts_at == datetime(2030, 5, 3, 10, 30, tzinfo=UTC)
 
 
 def test_sprint_shootout_maps_to_sprint_qualifying_and_practice_is_ignored():
@@ -81,6 +82,7 @@ def test_missing_time_gives_none():
     race = parse_race(row)
 
     assert race.starts_at is None
+    assert race.date == date(2030, 5, 4)
     assert [session.starts_at for session in race.sessions] == [None, None]
 
 

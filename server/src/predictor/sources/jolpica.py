@@ -1,12 +1,20 @@
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from datetime import date as calendar_date
 from typing import Any
 
+import httpx
+
 from predictor.domain import SessionKind
-from predictor.sources.http import SourceResponseError
+from predictor.settings import Settings
+from predictor.sources.http import ApiClient, RateLimiter, SourceResponseError, Window
 
 SOURCE = "jolpica"
+PAGE_SIZE = 100
+SECOND_SECONDS = 1
+HOUR_SECONDS = 3600
+SESSION_KIND_ORDER = {kind: position for position, kind in enumerate(SessionKind)}
 
 SESSION_KINDS_BY_KEY = {
     "Qualifying": SessionKind.QUALIFYING,
@@ -36,6 +44,7 @@ class JolpicaRace:
     round: int
     name: str
     circuit: JolpicaCircuit
+    date: calendar_date
     starts_at: datetime | None
     sessions: tuple[JolpicaSession, ...]
 
@@ -92,6 +101,13 @@ def parse_starts_at(data: Mapping[str, Any]) -> datetime | None:
     return parsed.astimezone(UTC) if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
+def parse_race_date(data: Mapping[str, Any]) -> calendar_date:
+    try:
+        return calendar_date.fromisoformat(require(data, "date"))
+    except (TypeError, ValueError):
+        raise SourceResponseError(SOURCE, f"{SOURCE} response has an invalid date") from None
+
+
 def parse_driver(data: Mapping[str, Any]) -> JolpicaDriver:
     return JolpicaDriver(
         id=require(data, "driverId"),
@@ -121,6 +137,11 @@ def parse_circuit(data: Mapping[str, Any]) -> JolpicaCircuit:
     )
 
 
+def session_sort_key(session: JolpicaSession) -> tuple[bool, float, int]:
+    timestamp = session.starts_at.timestamp() if session.starts_at else 0.0
+    return (session.starts_at is None, timestamp, SESSION_KIND_ORDER[session.kind])
+
+
 def parse_sessions(
     data: Mapping[str, Any], race_starts_at: datetime | None
 ) -> tuple[JolpicaSession, ...]:
@@ -130,7 +151,7 @@ def parse_sessions(
         if key in data
     }
     sessions[SessionKind.RACE] = JolpicaSession(SessionKind.RACE, race_starts_at)
-    return tuple(sessions.values())
+    return tuple(sorted(sessions.values(), key=session_sort_key))
 
 
 def parse_race(data: Mapping[str, Any]) -> JolpicaRace:
@@ -140,6 +161,71 @@ def parse_race(data: Mapping[str, Any]) -> JolpicaRace:
         round=require_int(data, "round"),
         name=require(data, "raceName"),
         circuit=parse_circuit(require(data, "Circuit")),
+        date=parse_race_date(data),
         starts_at=starts_at,
         sessions=parse_sessions(data, starts_at),
     )
+
+
+class JolpicaClient:
+    def __init__(self, api: ApiClient, page_size: int = PAGE_SIZE) -> None:
+        self._api = api
+        self._page_size = page_size
+
+    def current_schedule(self) -> list[JolpicaRace]:
+        return self._schedule("current")
+
+    def schedule(self, season: int) -> list[JolpicaRace]:
+        return self._schedule(str(season))
+
+    def fetch_all(self, path: str, table_key: str, list_key: str) -> list[Mapping[str, Any]]:
+        rows: list[Mapping[str, Any]] = []
+        offset = 0
+        while True:
+            payload = self._api.get_json(path, {"limit": self._page_size, "offset": offset})
+            if payload is None:
+                return rows
+            metadata = require(payload, "MRData")
+            rows.extend(require(require(metadata, table_key), list_key))
+            offset += self._page_size
+            if offset >= require_int(metadata, "total"):
+                return rows
+
+    def fetch_parsed[Row](
+        self,
+        path: str,
+        table_key: str,
+        list_key: str,
+        parse: Callable[[Mapping[str, Any]], Row],
+    ) -> list[Row]:
+        rows = self.fetch_all(path, table_key, list_key)
+        try:
+            return [parse(row) for row in rows]
+        except (AttributeError, KeyError, TypeError, ValueError):
+            raise SourceResponseError(
+                SOURCE, f"{SOURCE} returned an unexpected body for {path}"
+            ) from None
+
+    def _schedule(self, season_segment: str) -> list[JolpicaRace]:
+        return self.fetch_parsed(f"{season_segment}/races/", "RaceTable", "Races", parse_race)
+
+
+def create_jolpica_client(
+    settings: Settings, transport: httpx.BaseTransport | None = None
+) -> JolpicaClient:
+    rate_limiter = RateLimiter(
+        [
+            Window(settings.jolpica_max_per_second, SECOND_SECONDS),
+            Window(settings.jolpica_max_per_hour, HOUR_SECONDS),
+        ]
+    )
+    api = ApiClient(
+        source=SOURCE,
+        base_url=settings.jolpica_base_url,
+        user_agent=settings.user_agent,
+        timeout=settings.http_timeout_seconds,
+        max_attempts=settings.http_max_attempts,
+        rate_limiter=rate_limiter,
+        transport=transport,
+    )
+    return JolpicaClient(api)
