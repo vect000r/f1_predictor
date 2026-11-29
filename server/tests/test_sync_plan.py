@@ -319,3 +319,16 @@ def test_the_default_policy_is_valid():
 def test_invalid_policies_are_rejected(invalid):
     with pytest.raises(ValueError):
         SyncPolicy(**invalid)
+
+
+@pytest.mark.parametrize("field", ["correction_days", "correction_rounds"])
+@pytest.mark.parametrize("value", [0, -1, True, False])
+def test_correction_counts_must_be_integers_of_at_least_one(field, value):
+    with pytest.raises(ValueError, match=field):
+        SyncPolicy(**{field: value})
+
+
+def test_the_smallest_correction_counts_are_accepted():
+    policy = SyncPolicy(correction_days=1, correction_rounds=1)
+
+    assert (policy.correction_days, policy.correction_rounds) == (1, 1)

@@ -3,6 +3,7 @@ from datetime import timedelta
 
 ZERO = timedelta(0)
 LAST_HOUR = 23
+COUNT_FIELDS = ("correction_days", "correction_rounds")
 
 
 @dataclass(frozen=True)
@@ -32,3 +33,7 @@ class SyncPolicy:
             raise ValueError("checkpoint offsets and intervals must be positive")
         if not 0 <= self.next_day_hour_utc <= LAST_HOUR:
             raise ValueError("next_day_hour_utc must be between 0 and 23")
+        for name in COUNT_FIELDS:
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"{name} must be an integer of at least 1")
