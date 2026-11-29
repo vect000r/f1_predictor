@@ -67,6 +67,7 @@ export interface SeasonsResponse {
 export interface RaceSummary {
   round: number
   name: string
+  date: string
   circuit: CircuitRef
   has_sprint: boolean
   status: RaceStatus
