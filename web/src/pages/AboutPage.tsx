@@ -1,10 +1,6 @@
 import type { ReactNode } from 'react'
-import { SITE_NAME } from '../lib/site'
+import { DISCLAIMER, SITE_NAME } from '../lib/site'
 
-const DISCLAIMER =
-  'This is an unofficial project and is not associated in any way with the Formula 1 companies. ' +
-  'F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE WORLD CHAMPIONSHIP, GRAND PRIX and related marks ' +
-  'are trade marks of Formula One Licensing B.V.'
 const PROJECTION_CAVEAT =
   'A driver who is missing from a completed race counts as 0 points for that race, so the ' +
   'average of a mid-season replacement driver is diluted and a driver who has left is still ' +

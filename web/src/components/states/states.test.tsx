@@ -19,6 +19,15 @@ describe('state components', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Season not found')
   })
 
+  it('shows error text in pennred and never in jasper', () => {
+    render(<ErrorMessage />)
+
+    const alert = screen.getByRole('alert')
+
+    expect(alert).toHaveClass('text-pennred')
+    expect(alert.className).not.toContain('jasper')
+  })
+
   it('shows the empty message', () => {
     render(<Empty message="No races yet" />)
 

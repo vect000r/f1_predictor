@@ -8,6 +8,10 @@ export class ApiError extends Error {
   }
 }
 
+function pathOnly(path: string): string {
+  return path.split('?')[0]
+}
+
 function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError'
 }
@@ -18,15 +22,18 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
     response = await fetch(path, { headers: { Accept: 'application/json' }, signal })
   } catch (error) {
     if (isAbort(error)) throw error
-    throw new ApiError(`Network error requesting ${path}`, 0)
+    throw new ApiError(`Network error requesting ${pathOnly(path)}`, 0)
   }
   if (!response.ok) {
-    throw new ApiError(`Request to ${path} failed with status ${response.status}`, response.status)
+    throw new ApiError(
+      `Request to ${pathOnly(path)} failed with status ${response.status}`,
+      response.status,
+    )
   }
   try {
     return (await response.json()) as T
   } catch (error) {
     if (isAbort(error)) throw error
-    throw new ApiError(`Invalid JSON from ${path.split('?')[0]}`, response.status)
+    throw new ApiError(`Invalid JSON from ${pathOnly(path)}`, response.status)
   }
 }
