@@ -16,13 +16,24 @@ import type {
 
 const STALE_TIME_MS = 5 * 60 * 1000
 const MAX_RETRIES = 1
-const NOT_FOUND = 404
+const FIRST_SERVER_ERROR_STATUS = 500
+const NETWORK_ERROR_STATUS = 0
 
 type QueryParams = Record<string, string | number | undefined>
 
-function retryUnlessNotFound(failureCount: number, error: Error): boolean {
-  if (error instanceof ApiError && error.status === NOT_FOUND) return false
-  return failureCount < MAX_RETRIES
+function retryTransientErrors(failureCount: number, error: Error): boolean {
+  if (!(error instanceof ApiError)) return false
+  const isTransient =
+    error.status === NETWORK_ERROR_STATUS || error.status >= FIRST_SERVER_ERROR_STATUS
+  return isTransient && failureCount < MAX_RETRIES
+}
+
+function isPositiveInteger(value: number | undefined): value is number {
+  return value !== undefined && Number.isInteger(value) && value > 0
+}
+
+function isOptionalPositiveInteger(value: number | undefined): boolean {
+  return value === undefined || isPositiveInteger(value)
 }
 
 function withQuery(path: string, params: QueryParams): string {
@@ -40,7 +51,7 @@ function useApiQuery<T>(key: readonly unknown[], path: string, enabled = true) {
     queryFn: ({ signal }) => apiGet<T>(path, signal),
     enabled,
     staleTime: STALE_TIME_MS,
-    retry: retryUnlessNotFound,
+    retry: retryTransientErrors,
   })
 }
 
@@ -56,7 +67,7 @@ export function useSchedule(year: number | undefined) {
   return useApiQuery<ScheduleResponse>(
     ['schedule', year],
     `/api/seasons/${year}/schedule`,
-    year !== undefined,
+    isPositiveInteger(year),
   )
 }
 
@@ -64,7 +75,7 @@ export function useRace(year: number | undefined, round: number | undefined) {
   return useApiQuery<RaceDetail>(
     ['race', year, round],
     `/api/seasons/${year}/races/${round}`,
-    year !== undefined && round !== undefined,
+    isPositiveInteger(year) && isPositiveInteger(round),
   )
 }
 
@@ -72,7 +83,7 @@ export function useDriverStandings(year: number | undefined, round?: number) {
   return useApiQuery<DriverStandingsResponse>(
     ['standings', 'drivers', year, round],
     withQuery(`/api/seasons/${year}/standings/drivers`, { round }),
-    year !== undefined,
+    isPositiveInteger(year) && isOptionalPositiveInteger(round),
   )
 }
 
@@ -80,7 +91,7 @@ export function useConstructorStandings(year: number | undefined, round?: number
   return useApiQuery<ConstructorStandingsResponse>(
     ['standings', 'constructors', year, round],
     withQuery(`/api/seasons/${year}/standings/constructors`, { round }),
-    year !== undefined,
+    isPositiveInteger(year) && isOptionalPositiveInteger(round),
   )
 }
 
@@ -88,7 +99,7 @@ export function useStandingsHistory(year: number | undefined) {
   return useApiQuery<StandingsHistoryResponse>(
     ['standings', 'history', year],
     `/api/seasons/${year}/standings/drivers/history`,
-    year !== undefined,
+    isPositiveInteger(year),
   )
 }
 
@@ -96,7 +107,7 @@ export function useDrivers(year: number | undefined) {
   return useApiQuery<DriversResponse>(
     ['drivers', year],
     `/api/seasons/${year}/drivers`,
-    year !== undefined,
+    isPositiveInteger(year),
   )
 }
 
@@ -104,7 +115,7 @@ export function useDriver(year: number | undefined, driverId: string | undefined
   return useApiQuery<DriverDetail>(
     ['driver', year, driverId],
     `/api/seasons/${year}/drivers/${driverId}`,
-    year !== undefined && driverId !== undefined,
+    isPositiveInteger(year) && Boolean(driverId),
   )
 }
 
@@ -112,6 +123,7 @@ export function useRacePrediction(params: { season?: number; round?: number } = 
   return useApiQuery<RacePredictionResponse>(
     ['predictions', 'race', params.season, params.round],
     withQuery('/api/predictions/race', params),
+    isOptionalPositiveInteger(params.season) && isOptionalPositiveInteger(params.round),
   )
 }
 
@@ -119,5 +131,6 @@ export function useChampionshipPrediction(season?: number) {
   return useApiQuery<ChampionshipPredictionResponse>(
     ['predictions', 'championship', season],
     withQuery('/api/predictions/championship', { season }),
+    isOptionalPositiveInteger(season),
   )
 }

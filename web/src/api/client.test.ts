@@ -52,4 +52,25 @@ describe('apiGet', () => {
 
     await expect(apiGet('/api/status')).rejects.toBe(abortError)
   })
+
+  it('throws an ApiError without any body text when a 2xx body is not JSON', async () => {
+    stubFetch(
+      async () =>
+        new Response('<html>SECRET-MARKER</html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' },
+        }),
+    )
+
+    const error = await apiGet('/api/seasons/2031/schedule?round=4').catch(
+      (caught: unknown) => caught,
+    )
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(200)
+    expect((error as ApiError).message).toBe('Invalid JSON from /api/seasons/2031/schedule')
+    expect((error as ApiError).cause).toBeUndefined()
+    expect(String(error)).not.toContain('SECRET-MARKER')
+    expect(String(error)).not.toContain('<html>')
+  })
 })

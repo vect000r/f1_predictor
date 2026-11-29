@@ -16,11 +16,45 @@ import {
   useStatus,
 } from './queries'
 
-function stubFetch(status = 200) {
-  const fetchMock = vi.fn(async () => Response.json({ marker: 1 }, { status }))
+function jsonStatus(status: number) {
+  return async () => Response.json({ marker: 1 }, { status })
+}
+
+function stubFetch(respond: () => Promise<Response> = jsonStatus(200)) {
+  const fetchMock = vi.fn(respond)
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
+
+const retriedFailures: [string, () => Promise<Response>][] = [
+  ['a network error', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ['a 500', jsonStatus(500)],
+  ['a 503', jsonStatus(503)],
+]
+
+const finalFailures: [string, () => Promise<Response>][] = [
+  ['a 400', jsonStatus(400)],
+  ['a 404', jsonStatus(404)],
+  ['a 422', jsonStatus(422)],
+  [
+    'a 2xx response that is not JSON',
+    async () =>
+      new Response('<html>SECRET-MARKER</html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      }),
+  ],
+]
+
+const invalidParams: [string, () => { fetchStatus: string }][] = [
+  ['a NaN year', () => useSchedule(Number.NaN)],
+  ['a fractional year', () => useSchedule(2031.5)],
+  ['a zero round', () => useRace(2031, 0)],
+  ['a NaN round', () => useRace(2031, Number.NaN)],
+  ['a NaN standings round', () => useDriverStandings(2031, Number.NaN)],
+  ['a negative prediction season', () => useChampionshipPrediction(-1)],
+  ['an empty driver id', () => useDriver(2031, '')],
+]
 
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })
@@ -74,6 +108,7 @@ describe('query hooks', () => {
     const { result } = renderHook(() => useHook(), { wrapper })
 
     await waitFor(() => expect((result.current as { isSuccess: boolean }).isSuccess).toBe(true))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith(url, expect.objectContaining({ headers: expect.anything() }))
   })
 
@@ -86,21 +121,30 @@ describe('query hooks', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('does not retry a 404', async () => {
-    const fetchMock = stubFetch(404)
+  it.each(invalidParams)('makes no request for %s', (_name, useHook) => {
+    const fetchMock = stubFetch()
 
-    const { result } = renderHook(() => useSchedule(2031), { wrapper })
+    const { result } = renderHook(() => useHook(), { wrapper })
 
-    await waitFor(() => expect(result.current.isError).toBe(true))
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(result.current.fetchStatus).toBe('idle')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('retries a server error once', async () => {
-    const fetchMock = stubFetch(500)
+  it.each(retriedFailures)('retries %s once', async (_name, respond) => {
+    const fetchMock = stubFetch(respond)
 
     const { result } = renderHook(() => useSchedule(2031), { wrapper })
 
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(finalFailures)('does not retry %s', async (_name, respond) => {
+    const fetchMock = stubFetch(respond)
+
+    const { result } = renderHook(() => useSchedule(2031), { wrapper })
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
