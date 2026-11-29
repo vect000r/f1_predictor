@@ -1,12 +1,15 @@
+import datetime as dt
 from dataclasses import replace
 
 import pytest
 from sqlalchemy import select
 
-from predictor.db.models import Constructor, Driver
+from predictor.db.models import Circuit, Constructor, Driver, Race, Season
 from predictor.ingest.common import (
     IngestResult,
     set_if_changed,
+    upsert_by_id,
+    upsert_by_unique,
     upsert_constructor,
     upsert_driver,
 )
@@ -71,3 +74,32 @@ def test_upserts_do_not_commit(db_session, upsert):
 def test_ingest_results_add_up():
     assert IngestResult(2) + IngestResult(3) == IngestResult(5)
     assert IngestResult().changed == 0
+
+
+def test_upsert_by_id_names_a_non_id_primary_key(db_session):
+    assert upsert_by_id(db_session, Season, 2030, {}, key_name="year").changed == 1
+    assert upsert_by_id(db_session, Season, 2030, {}, key_name="year").changed == 0
+    assert upsert_by_id(db_session, Circuit, "c", {"name": "C"}).changed == 1
+    assert upsert_by_id(db_session, Circuit, "c", {"name": "D"}).changed == 1
+    assert db_session.get(Circuit, "c").name == "D"
+
+
+def test_upsert_by_unique_inserts_ignores_equal_reruns_and_updates(db_session):
+    db_session.add_all([Season(year=2030), Circuit(id="c", name="C")])
+    keys = {"season": 2030, "round": 1}
+    values = {"name": "Race", "circuit_id": "c", "date": dt.date(2030, 5, 4)}
+
+    row, inserted = upsert_by_unique(db_session, Race, keys, values)
+    same_row, unchanged = upsert_by_unique(db_session, Race, keys, values)
+    updated_row, updated = upsert_by_unique(db_session, Race, keys, values | {"name": "Renamed"})
+
+    assert (inserted, unchanged, updated) == (True, False, True)
+    assert row is same_row is updated_row
+    assert row.id is not None
+    assert (row.season, row.round, row.name) == (2030, 1, "Renamed")
+    assert len(db_session.scalars(select(Race)).all()) == 1
+
+
+def test_upsert_by_unique_rejects_empty_keys(db_session):
+    with pytest.raises(ValueError):
+        upsert_by_unique(db_session, Race, {}, {"name": "Race"})
