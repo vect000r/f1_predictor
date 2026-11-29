@@ -59,8 +59,47 @@ describe('AboutPage', () => {
     renderWithProviders(<AboutPage />)
 
     expect(screen.getByText(/the predicted finishing order is the qualifying order/)).toBeVisible()
-    expect(screen.getByText(/Each method is backtested/)).toBeVisible()
     expect(screen.getByText(/No confidence scores are shown/)).toBeVisible()
-    expect(screen.getByText(/The server checks every hour/)).toBeVisible()
+  })
+
+  it('measures the race prediction on past races using only earlier data', () => {
+    renderWithProviders(<AboutPage />)
+
+    const paragraph = screen.getByText(/The error is measured on past races/)
+
+    expect(paragraph).toHaveTextContent(/using only the data from before it/)
+  })
+
+  it('measures the championship projection only on complete seasons', () => {
+    renderWithProviders(<AboutPage />)
+
+    const paragraph = screen.getByText(/The error is measured only on complete seasons/)
+
+    expect(paragraph).toHaveTextContent(/compared with the final standings/)
+    expect(paragraph).toHaveTextContent(/no championship error is shown/)
+    expect(paragraph.textContent).not.toMatch(/race by race/i)
+    expect(paragraph.textContent).not.toMatch(/prior data/i)
+  })
+
+  it('describes the calendar check, the session checks and the corrections', () => {
+    renderWithProviders(<AboutPage />)
+
+    const paragraph = screen.getByText(/The calendar is checked daily during the season/)
+
+    expect(paragraph).toHaveTextContent(/weekly in the off-season/)
+    expect(paragraph).toHaveTextContent(/every hour around each session/)
+    expect(paragraph).toHaveTextContent(/one hour and three hours after it ends/)
+    expect(paragraph).toHaveTextContent(/corrections such as penalties/)
+    expect(paragraph).toHaveTextContent(/re-synced weekly/)
+  })
+
+  it('names no year in the methods and refresh text', () => {
+    renderWithProviders(<AboutPage />)
+
+    for (const name of ['How the predictions work', 'When the data refreshes']) {
+      const section = screen.getByRole('heading', { name }).closest('section')
+
+      expect(section?.textContent).not.toMatch(/\b(19|20)\d{2}\b/)
+    }
   })
 })

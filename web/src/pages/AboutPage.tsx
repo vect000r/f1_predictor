@@ -70,10 +70,10 @@ export default function AboutPage() {
 
       <Section title="When the data refreshes">
         <p>
-          The server checks every hour and only asks the data sources for more when a session has
-          just ended or a re-check is due: shortly after each qualifying, sprint and race, again a
-          few hours later and the next morning. Recent rounds are re-checked daily for a week to
-          pick up penalty corrections, and the whole season is refreshed weekly.
+          The calendar is checked daily during the season and weekly in the off-season. Results
+          are checked every hour around each session, mainly about one hour and three hours after
+          it ends and again the next morning. Recent rounds are re-checked daily for a week to
+          pick up corrections such as penalties, and the whole season is re-synced weekly.
         </p>
       </Section>
 
@@ -85,6 +85,11 @@ export default function AboutPage() {
           completed races. Ties go to the driver who is better placed in the championship, then to
           the driver id, and drivers without a result yet come last.
         </p>
+        <p>
+          The error is measured on past races: each race is predicted using only the data from
+          before it, plus its own qualifying when the prediction is based on qualifying, and then
+          compared with the actual result.
+        </p>
         <h3 className="font-bold">Championship</h3>
         <p>
           Projected points are a driver&apos;s current points, plus the remaining races times
@@ -93,13 +98,16 @@ export default function AboutPage() {
           current points.
         </p>
         <p>{PROJECTION_CAVEAT}</p>
+        <p>
+          The error is measured only on complete seasons: at several points during such a season
+          the projection is compared with the final standings. Until a complete season exists, no
+          championship error is shown, and the Predictions page says so.
+        </p>
         <h3 className="font-bold">How accurate they are</h3>
         <p>
-          Each method is backtested: for every completed race it is run with only the data from
-          before that race and compared with what happened. The Predictions page shows the
-          measured error. No confidence scores are shown, because a made-up percentage would
-          mislead. Only data from the 2026 regulations onward is used, so the dataset is small and
-          the errors can be large.
+          The Predictions page shows the measured errors. No confidence scores are shown, because
+          a made-up percentage would mislead. Only data from that regulations era onward is used,
+          so the dataset is small and the errors can be large.
         </p>
       </Section>
     </div>
