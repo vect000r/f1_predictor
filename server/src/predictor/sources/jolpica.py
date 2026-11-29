@@ -1,4 +1,4 @@
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from datetime import date as calendar_date
@@ -66,6 +66,21 @@ class JolpicaConstructor:
     nationality: str | None
 
 
+@dataclass(frozen=True)
+class JolpicaResult:
+    season: int
+    round: int
+    driver: JolpicaDriver
+    constructor: JolpicaConstructor
+    car_number: int | None
+    position: int | None
+    position_text: str
+    grid: int | None
+    points: float
+    status: str | None
+    laps: int | None
+
+
 def require(data: Any, key: str) -> Any:
     try:
         return data[key]
@@ -82,6 +97,13 @@ def to_int(value: Any, key: str) -> int:
 
 def require_int(data: Any, key: str) -> int:
     return to_int(require(data, key), key)
+
+
+def require_float(data: Any, key: str) -> float:
+    try:
+        return float(require(data, key))
+    except (TypeError, ValueError):
+        raise SourceResponseError(SOURCE, f"{SOURCE} response has an invalid {key}") from None
 
 
 def require_count(data: Any, key: str) -> int:
@@ -134,6 +156,39 @@ def parse_constructor(data: Mapping[str, Any]) -> JolpicaConstructor:
     )
 
 
+def parse_result(race: Mapping[str, Any], row: Mapping[str, Any]) -> JolpicaResult:
+    return JolpicaResult(
+        season=require_int(race, "season"),
+        round=require_int(race, "round"),
+        driver=parse_driver(require(row, "Driver")),
+        constructor=parse_constructor(require(row, "Constructor")),
+        car_number=optional_int(row, "number"),
+        position=optional_int(row, "position"),
+        position_text=require(row, "positionText"),
+        grid=optional_int(row, "grid"),
+        points=require_float(row, "points"),
+        status=row.get("status"),
+        laps=optional_int(row, "laps"),
+    )
+
+
+def merge_races(races: Sequence[Mapping[str, Any]], rows_key: str) -> list[JolpicaResult]:
+    grouped: dict[tuple[int, int], list[JolpicaResult]] = {}
+    for race in races:
+        key = (require_int(race, "season"), require_int(race, "round"))
+        grouped.setdefault(key, []).extend(
+            parse_result(race, row) for row in require(race, rows_key)
+        )
+    return [result for results in grouped.values() for result in results]
+
+
+def race_row_counter(rows_key: str) -> Callable[[list[Any]], int]:
+    def count(races: list[Any]) -> int:
+        return sum(len(race[rows_key]) for race in races)
+
+    return count
+
+
 def parse_circuit(data: Mapping[str, Any]) -> JolpicaCircuit:
     location = require(data, "Location")
     return JolpicaCircuit(
@@ -174,6 +229,10 @@ def parse_race(data: Mapping[str, Any]) -> JolpicaRace:
     )
 
 
+def unexpected_body(path: str) -> SourceResponseError:
+    return SourceResponseError(SOURCE, f"{SOURCE} returned an unexpected body for {path}")
+
+
 class JolpicaClient:
     def __init__(self, api: ApiClient, page_size: int = PAGE_SIZE) -> None:
         self._api = api
@@ -185,7 +244,19 @@ class JolpicaClient:
     def schedule(self, season: int) -> list[JolpicaRace]:
         return self._schedule(str(season))
 
-    def fetch_all(self, path: str, table_key: str, list_key: str) -> list[Mapping[str, Any]]:
+    def race_results(self, season: int, round_number: int | None = None) -> list[JolpicaResult]:
+        return self._results(season, round_number, "results", "Results")
+
+    def sprint_results(self, season: int, round_number: int | None = None) -> list[JolpicaResult]:
+        return self._results(season, round_number, "sprint", "SprintResults")
+
+    def fetch_all(
+        self,
+        path: str,
+        table_key: str,
+        list_key: str,
+        row_counter: Callable[[list[Any]], int] = len,
+    ) -> list[Mapping[str, Any]]:
         rows: list[Mapping[str, Any]] = []
         offset = 0
         while True:
@@ -200,12 +271,17 @@ class JolpicaClient:
                 raise SourceResponseError(
                     SOURCE, f"{SOURCE} returned an unexpected offset for {path}"
                 )
-            rows.extend(require(require(metadata, table_key), list_key))
+            page = require(require(metadata, table_key), list_key)
+            rows.extend(page)
             offset = reported_offset + reported_limit
             if offset >= total:
                 return rows
             if reported_limit == 0:
                 raise SourceResponseError(SOURCE, f"{SOURCE} returned a limit of 0 for {path}")
+            if self._count_rows(path, page, row_counter) != reported_limit:
+                raise SourceResponseError(
+                    SOURCE, f"{SOURCE} returned fewer rows than its limit for {path}"
+                )
 
     def fetch_parsed[Row](
         self,
@@ -218,9 +294,25 @@ class JolpicaClient:
         try:
             return [parse(row) for row in rows]
         except (AttributeError, KeyError, TypeError, ValueError):
-            raise SourceResponseError(
-                SOURCE, f"{SOURCE} returned an unexpected body for {path}"
-            ) from None
+            raise unexpected_body(path) from None
+
+    @staticmethod
+    def _count_rows(path: str, page: list[Any], row_counter: Callable[[list[Any]], int]) -> int:
+        try:
+            return row_counter(page)
+        except (AttributeError, KeyError, TypeError, ValueError):
+            raise unexpected_body(path) from None
+
+    def _results(
+        self, season: int, round_number: int | None, endpoint: str, rows_key: str
+    ) -> list[JolpicaResult]:
+        scope = str(season) if round_number is None else f"{season}/{round_number}"
+        path = f"{scope}/{endpoint}/"
+        races = self.fetch_all(path, "RaceTable", "Races", race_row_counter(rows_key))
+        try:
+            return merge_races(races, rows_key)
+        except (AttributeError, KeyError, TypeError, ValueError):
+            raise unexpected_body(path) from None
 
     def _schedule(self, season_segment: str) -> list[JolpicaRace]:
         return self.fetch_parsed(f"{season_segment}/races/", "RaceTable", "Races", parse_race)
