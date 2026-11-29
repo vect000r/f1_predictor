@@ -73,12 +73,16 @@ def mean_points(table: DriverPoints, driver_id: str, rounds: list[RoundInfo]) ->
     return sum(table.get(info.round, {}).get(driver_id, 0.0) for info in rounds) / len(rounds)
 
 
+def remaining_rounds_using_final_calendar(season: SeasonData, after_round: int) -> list[RoundInfo]:
+    return [info for info in season.rounds if not info.cancelled and info.round > after_round]
+
+
 def project_rows(season: SeasonData, after_round: int) -> tuple[int, int, list[ProjectedRow]]:
     if not 1 <= after_round <= last_completed_round(season):
         raise ValueError("after_round must be between 1 and the last completed round")
     played = [info for info in season.rounds if info.completed and info.round <= after_round]
     played_sprints = [info for info in played if info.has_sprint]
-    remaining = [info for info in season.rounds if not info.cancelled and info.round > after_round]
+    remaining = remaining_rounds_using_final_calendar(season, after_round)
     remaining_races = len(remaining)
     remaining_sprints = sum(info.has_sprint for info in remaining)
     standings = current_points(season, after_round)
@@ -152,9 +156,14 @@ def evaluate_season(season: SeasonData) -> list[CheckpointEvaluation]:
     if not final_points:
         return []
     final_ranking = final_order(final_points)
+    checkpoint_rounds = [
+        info.round
+        for info in season.rounds
+        if info.completed and not info.cancelled and info.round < last_round
+    ]
     evaluations = (
         evaluate_checkpoint(project_rows(season, after_round)[2], final_points, final_ranking)
-        for after_round in range(1, last_round)
+        for after_round in checkpoint_rounds
     )
     return [evaluation for evaluation in evaluations if evaluation is not None]
 

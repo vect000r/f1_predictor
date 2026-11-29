@@ -7,12 +7,32 @@ from predictor.predictions.championship import (
     RoundInfo,
     SeasonData,
     backtest,
+    final_order,
     project,
+    remaining_rounds_using_final_calendar,
 )
 
 
 def round_info(number, completed=True, cancelled=False):
     return RoundInfo(number, False, completed, cancelled)
+
+
+def cancelled_third_round_season(third_round):
+    return SeasonData(
+        season=2031,
+        rounds=(round_info(1), round_info(2), third_round, round_info(4)),
+        race_points={
+            1: {"alpha": 25, "bravo": 18},
+            2: {"alpha": 12, "bravo": 25},
+            4: {"alpha": 18, "bravo": 15},
+        },
+        sprint_points={},
+        standings_points={
+            1: {"alpha": 25, "bravo": 18},
+            2: {"alpha": 37, "bravo": 43},
+            4: {"alpha": 55, "bravo": 58},
+        },
+    )
 
 
 FOUR_ROUNDS = SeasonData(
@@ -126,3 +146,31 @@ def test_metrics_are_pooled_across_complete_seasons():
     later = replace(FOUR_ROUNDS, season=2032)
 
     assert backtest([FOUR_ROUNDS, later]) == replace(backtest([FOUR_ROUNDS]), checkpoints=6)
+
+
+def test_a_cancelled_round_is_not_a_checkpoint():
+    season = cancelled_third_round_season(round_info(3, False, True))
+
+    assert backtest([season]) == ChampionshipBacktest(2, 7.75, 0.5, 0.5)
+
+
+def test_checkpoint_uses_final_calendar_cancellations():
+    cancelled = cancelled_third_round_season(round_info(3, False, True))
+    reinstated = cancelled_third_round_season(round_info(3, False, False))
+
+    assert [info.round for info in remaining_rounds_using_final_calendar(cancelled, 1)] == [2, 4]
+    assert project(cancelled, 1).remaining_races == 2
+    assert project(reinstated, 1).remaining_races == 3
+
+
+def test_exact_ties_in_final_points_rank_by_driver_id():
+    season = SeasonData(
+        season=2031,
+        rounds=(round_info(1), round_info(2)),
+        race_points={1: {"alpha": 18, "bravo": 25}, 2: {"alpha": 25, "bravo": 18}},
+        sprint_points={},
+        standings_points={1: {"alpha": 18, "bravo": 25}, 2: {"alpha": 43, "bravo": 43}},
+    )
+
+    assert final_order({"bravo": 43, "alpha": 43}) == ["alpha", "bravo"]
+    assert backtest([season]) == ChampionshipBacktest(1, 7.0, 1.0, 0.0)
