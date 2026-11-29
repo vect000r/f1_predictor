@@ -84,6 +84,13 @@ def require_int(data: Any, key: str) -> int:
     return to_int(require(data, key), key)
 
 
+def require_count(data: Any, key: str) -> int:
+    value = require_int(data, key)
+    if value < 0:
+        raise SourceResponseError(SOURCE, f"{SOURCE} response has an invalid {key}")
+    return value
+
+
 def optional_int(data: Mapping[str, Any], key: str) -> int | None:
     value = data.get(key)
     return None if value is None else to_int(value, key)
@@ -186,10 +193,19 @@ class JolpicaClient:
             if payload is None:
                 return rows
             metadata = require(payload, "MRData")
+            reported_offset = require_count(metadata, "offset")
+            reported_limit = require_count(metadata, "limit")
+            total = require_count(metadata, "total")
+            if reported_offset != offset:
+                raise SourceResponseError(
+                    SOURCE, f"{SOURCE} returned an unexpected offset for {path}"
+                )
             rows.extend(require(require(metadata, table_key), list_key))
-            offset += self._page_size
-            if offset >= require_int(metadata, "total"):
+            offset = reported_offset + reported_limit
+            if offset >= total:
                 return rows
+            if reported_limit == 0:
+                raise SourceResponseError(SOURCE, f"{SOURCE} returned a limit of 0 for {path}")
 
     def fetch_parsed[Row](
         self,

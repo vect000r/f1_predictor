@@ -18,9 +18,11 @@ def load_fixture(name):
     return json.loads((FIXTURES / name).read_text())
 
 
-def schedule_payload(races, total=None):
+def schedule_payload(races, total=None, limit=100, offset=0):
     return {
         "MRData": {
+            "limit": str(limit),
+            "offset": str(offset),
             "total": str(len(races) if total is None else total),
             "RaceTable": {"Races": races},
         }
@@ -153,14 +155,81 @@ def test_wrongly_typed_rows_become_source_response_errors(broken_row):
     "payload",
     [
         {"unexpected": 1},
-        {"MRData": {"total": "1", "RaceTable": []}},
-        {"MRData": {"total": "many", "RaceTable": {"Races": []}}},
+        {"MRData": {"limit": "100", "offset": "0", "total": "1", "RaceTable": []}},
         [],
     ],
 )
 def test_malformed_envelopes_become_source_response_errors(payload):
     with pytest.raises(SourceResponseError):
         respond_with(payload).schedule(2030)
+
+
+def capped_server(total, reported_limit, requests):
+    all_rows = [make_race_row(round=str(number)) for number in range(1, total + 1)]
+
+    def handler(request):
+        requests.append(request)
+        offset = int(request.url.params["offset"])
+        page = all_rows[offset : offset + reported_limit]
+        return httpx.Response(
+            200, json=schedule_payload(page, total=total, limit=reported_limit, offset=offset)
+        )
+
+    return handler
+
+
+def test_a_server_that_caps_the_limit_still_returns_every_race_once():
+    requests = []
+
+    races = make_client(capped_server(23, 10, requests), page_size=100).schedule(2030)
+
+    assert [int(request.url.params["limit"]) for request in requests] == [100, 100, 100]
+    assert [int(request.url.params["offset"]) for request in requests] == [0, 10, 20]
+    assert [race.round for race in races] == list(range(1, 24))
+
+
+def test_a_reported_limit_of_zero_is_an_error_while_rows_remain():
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(200, json=schedule_payload([make_race_row()], total=5, limit=0))
+
+    with pytest.raises(SourceResponseError, match="limit of 0"):
+        make_client(handler).schedule(2030)
+
+    assert len(requests) == 1
+
+
+@pytest.mark.parametrize("reported_offset", [0, 5])
+def test_a_server_that_does_not_advance_is_stopped(reported_offset):
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        payload = schedule_payload([make_race_row()], total=50, limit=10, offset=reported_offset)
+        return httpx.Response(200, json=payload)
+
+    with pytest.raises(SourceResponseError, match="unexpected offset"):
+        make_client(handler, page_size=10).schedule(2030)
+
+    assert len(requests) <= 2
+
+
+@pytest.mark.parametrize("key", ["limit", "offset", "total"])
+@pytest.mark.parametrize("bad_value", [None, "many", "-3"])
+def test_missing_or_invalid_paging_fields_are_errors_without_the_payload(key, bad_value):
+    payload = schedule_payload([make_race_row()])
+    if bad_value is None:
+        del payload["MRData"][key]
+    else:
+        payload["MRData"][key] = bad_value
+
+    with pytest.raises(SourceResponseError) as error:
+        respond_with(payload).schedule(2030)
+
+    assert key in str(error.value)
+    assert "many" not in str(error.value)
 
 
 def test_factory_builds_a_client_from_settings():
