@@ -9,8 +9,7 @@ const HUE_COUNT = 360
 const SATURATION = 65
 const LIGHTNESS = 42
 const WHITE_FOREGROUND = '#fff'
-const DARK_FOREGROUND = '#111'
-const DARK_FOREGROUND_LUMINANCE = 0.0056
+const DARK_FOREGROUND = '#000'
 const NEUTRAL_COLOR: ConstructorColor = {
   background: 'hsl(0 0% 45%)',
   foreground: WHITE_FOREGROUND,
@@ -45,15 +44,17 @@ function relativeLuminance(hue: number): number {
 function foregroundFor(hue: number): string {
   const luminance = relativeLuminance(hue)
   const whiteContrast = 1.05 / (luminance + 0.05)
-  const darkContrast = (luminance + 0.05) / (DARK_FOREGROUND_LUMINANCE + 0.05)
+  const darkContrast = (luminance + 0.05) / 0.05
   return whiteContrast >= darkContrast ? WHITE_FOREGROUND : DARK_FOREGROUND
 }
 
-export function constructorColor(id: string | null | undefined): ConstructorColor {
-  if (!id) return NEUTRAL_COLOR
-  const hue = fnv1a(id) % HUE_COUNT
+export function colorForHue(hue: number): ConstructorColor {
   return {
     background: `hsl(${hue} ${SATURATION}% ${LIGHTNESS}%)`,
     foreground: foregroundFor(hue),
   }
+}
+
+export function constructorColor(id: string | null | undefined): ConstructorColor {
+  return id ? colorForHue(fnv1a(id) % HUE_COUNT) : NEUTRAL_COLOR
 }

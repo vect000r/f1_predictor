@@ -4,7 +4,15 @@ export interface FormatOptions {
 }
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
-const POSITION_LABELS: Record<string, string> = { R: 'DNF', D: 'DSQ', W: 'DNS', N: 'NC' }
+const DIGITS = /^\d+$/
+const POSITION_LABELS = new Map([
+  ['R', 'DNF'],
+  ['D', 'DSQ'],
+  ['W', 'DNS'],
+  ['N', 'NC'],
+  ['E', 'EXC'],
+  ['F', 'DNQ'],
+])
 const NO_POSITION = '-'
 const SECOND_MS = 1000
 const MINUTE_MS = 60 * SECOND_MS
@@ -51,8 +59,7 @@ export function formatPoints(points: number): string {
 }
 
 export function formatPosition(position: number | null, positionText: string | null): string {
-  const label = positionText === null ? undefined : POSITION_LABELS[positionText]
-  if (label !== undefined) return label
-  if (position !== null) return `P${position}`
-  return positionText ?? NO_POSITION
+  if (positionText === null) return position === null ? NO_POSITION : `P${position}`
+  if (DIGITS.test(positionText)) return position === null ? positionText : `P${position}`
+  return POSITION_LABELS.get(positionText) ?? positionText
 }

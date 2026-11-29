@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { constructorColor, fnv1a } from './colors'
+import { colorForHue, constructorColor, fnv1a } from './colors'
 
 function luminanceOf(background: string): number {
   const [hue, saturation, lightness] = background.match(/[\d.]+/g)!.map(Number)
@@ -18,6 +18,8 @@ function contrast(first: number, second: number): number {
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05)
 }
 
+const FOREGROUND_LUMINANCE: Record<string, number> = { '#fff': 1, '#000': 0 }
+const MINIMUM_CONTRAST = 4.5
 const SAMPLE_IDS = Array.from({ length: 120 }, (_, index) => `team_${index}`)
 
 describe('fnv1a', () => {
@@ -48,17 +50,20 @@ describe('constructorColor', () => {
     expect(constructorColor(id)).toEqual({ background: 'hsl(0 0% 45%)', foreground: '#fff' })
   })
 
-  it('picks the foreground with the higher contrast and uses both options', () => {
-    const colors = SAMPLE_IDS.map((id) => constructorColor(id))
+  it('reaches WCAG AA contrast for every hue and for the neutral grey', () => {
+    const colors = Array.from({ length: 360 }, (_, hue) => colorForHue(hue))
 
-    for (const { background, foreground } of colors) {
-      const backgroundLuminance = luminanceOf(background)
-      const chosen = foreground === '#fff' ? 1 : 0.0056
-      const other = foreground === '#fff' ? 0.0056 : 1
-      expect(contrast(backgroundLuminance, chosen)).toBeGreaterThanOrEqual(
-        contrast(backgroundLuminance, other),
-      )
+    for (const { background, foreground } of [...colors, constructorColor(null)]) {
+      const luminance = luminanceOf(background)
+      const chosen = contrast(luminance, FOREGROUND_LUMINANCE[foreground])
+      const other = contrast(luminance, 1 - FOREGROUND_LUMINANCE[foreground])
+      expect(chosen, background).toBeGreaterThanOrEqual(MINIMUM_CONTRAST)
+      expect(chosen, background).toBeGreaterThanOrEqual(other)
     }
-    expect(new Set(colors.map((color) => color.foreground))).toEqual(new Set(['#fff', '#111']))
+    expect(new Set(colors.map((color) => color.foreground))).toEqual(new Set(['#fff', '#000']))
+  })
+
+  it('builds constructor colours from the hue helper', () => {
+    expect(constructorColor('red_bull')).toEqual(colorForHue(fnv1a('red_bull') % 360))
   })
 })
