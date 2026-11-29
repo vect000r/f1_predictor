@@ -4,6 +4,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.gzip import GZipMiddleware
 
+from predictor.api.errors import register_error_handlers
+from predictor.api.router import api_router
 from predictor.db.engine import create_db_engine, make_session_factory
 from predictor.logging_setup import configure_logging
 from predictor.settings import Settings, get_settings
@@ -37,5 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
+    app.include_router(api_router, prefix="/api")
+    register_error_handlers(app)
     mount_frontend(app, settings)
     return app
