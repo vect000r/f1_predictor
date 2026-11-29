@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
@@ -9,8 +9,10 @@ from predictor.sync.plan import (
     SyncTask,
     TaskKind,
     TaskState,
+    full_tasks,
     plan_tasks,
 )
+from predictor.sync.policy import SyncPolicy
 
 DURATIONS = {
     SessionKind.QUALIFYING: timedelta(hours=1),
@@ -20,6 +22,7 @@ DURATIONS = {
 MIN_SEASON = 2031
 RACE_START = datetime(2031, 3, 16, 14, 0, tzinfo=UTC)
 RACE_END = RACE_START + DURATIONS[SessionKind.RACE]
+LOCAL_ZONE = timezone(timedelta(hours=4))
 
 
 def race(season=2031, round_number=1, start=RACE_START, results=True, cancelled=False, extra=()):
@@ -190,3 +193,142 @@ def test_cancelled_races_and_sessions_without_a_start_time_plan_nothing():
     unscheduled = RaceView(2031, 2, False, (SessionView(SessionKind.RACE, None, False),))
 
     assert plan(now, [race(cancelled=True), unscheduled]) == []
+
+
+def test_corrections_cover_the_last_two_completed_rounds_within_seven_days():
+    now = RACE_END + timedelta(days=8)
+    races = [
+        race(round_number=n, start=now - timedelta(days=d)) for n, d in enumerate((9, 6, 3, 1), 1)
+    ]
+
+    assert keys(plan(now, races), TaskKind.ROUND_CORRECTIONS) == [
+        "corrections:2031:3",
+        "corrections:2031:4",
+    ]
+
+
+def test_corrections_run_at_most_once_per_day():
+    now = RACE_END + timedelta(days=4)
+    races = [race(round_number=1, start=now - timedelta(days=3)), race(round_number=2, start=now)]
+    recent = TaskState(now, now - timedelta(hours=23))
+    stale = TaskState(now, now - timedelta(hours=24))
+
+    tasks = plan(now, races, **{"corrections:2031:1": stale, "corrections:2031:2": recent})
+
+    assert keys(tasks, TaskKind.ROUND_CORRECTIONS) == ["corrections:2031:1"]
+
+
+@pytest.mark.parametrize(("age", "due"), [(timedelta(days=6), False), (timedelta(days=7), True)])
+def test_full_resync_is_due_seven_days_after_a_success(age, due):
+    now = RACE_END + timedelta(days=30)
+
+    tasks = plan(now, [race()], **{"full:2031": TaskState(now, now - age)})
+
+    assert keys(tasks).count("full:2031") == int(due)
+
+
+def test_a_never_synced_season_gets_one_full_task_from_the_backfill_only():
+    now = RACE_END + timedelta(days=30)
+
+    tasks = plan(now, [race()], {"schedule:current": TaskState(now, now)})
+
+    assert keys(tasks) == ["full:2031"]
+
+
+def test_a_due_full_sync_drops_the_per_round_tasks_of_its_season():
+    now = RACE_END + timedelta(hours=1)
+    stale_full = {"full:2031": TaskState(now, now - timedelta(days=8))}
+
+    tasks = plan(now, [race()], **stale_full)
+
+    assert keys(tasks, TaskKind.SESSION_RESULTS) == []
+    assert keys(tasks, TaskKind.STANDINGS) == []
+    assert keys(tasks, TaskKind.ROUND_CORRECTIONS) == []
+    assert "full:2031" in keys(tasks)
+
+
+def test_tasks_are_ordered_by_kind_then_season_and_round():
+    now = RACE_END + timedelta(days=400)
+    races = [race(2031, 1, RACE_START), race(2033, 1, now - timedelta(hours=3))]
+
+    tasks = plan(now, races, {"full:2033": TaskState(now, now)})
+
+    assert keys(tasks) == [
+        "schedule:current",
+        "schedule:2032",
+        "full:2031",
+        "session:2033:1:race",
+        "standings:2033:1",
+        "corrections:2033:1",
+    ]
+
+
+def test_full_tasks_list_the_current_schedule_then_each_season():
+    assert keys(full_tasks([2031, 2032])) == ["schedule:current", "full:2031", "full:2032"]
+
+
+def test_a_gap_season_gets_its_full_task_on_the_pass_after_its_schedule_is_known():
+    now = RACE_END + timedelta(days=400)
+    states = {**settled(now), "full:2033": TaskState(now, now)}
+    first_pass_races = [race(2031, 1), race(2033, 1)]
+    second_pass_races = [*first_pass_races, race(2032, 1)]
+
+    assert keys(plan(now, first_pass_races, states)) == ["schedule:2032"]
+    assert keys(plan(now, second_pass_races, states)) == ["full:2032"]
+
+
+@pytest.mark.parametrize(
+    ("after_end", "attempt_after_end", "due"),
+    [
+        (timedelta(minutes=59), None, False),
+        (timedelta(hours=1), None, True),
+        (timedelta(hours=10), timedelta(minutes=185), False),
+        (timedelta(hours=13, minutes=59), timedelta(minutes=185), False),
+        (timedelta(hours=14), timedelta(minutes=185), True),
+    ],
+)
+def test_non_utc_times_give_the_same_checkpoints_as_utc(after_end, attempt_after_end, due):
+    now = (RACE_END + after_end).astimezone(LOCAL_ZONE)
+    local_race = race(start=RACE_START.astimezone(LOCAL_ZONE))
+    attempt = {}
+    if attempt_after_end is not None:
+        attempted_at = (RACE_END + attempt_after_end).astimezone(LOCAL_ZONE)
+        attempt = {"session:2031:1:race": attempted(attempted_at)}
+
+    tasks = plan(now, [local_race], **attempt)
+
+    assert (keys(tasks, TaskKind.SESSION_RESULTS) == ["session:2031:1:race"]) is due
+
+
+def test_the_default_policy_is_valid():
+    assert SyncPolicy().next_day_hour_utc == 6
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"checkpoint_offsets": ()},
+        {"checkpoint_offsets": (timedelta(0),)},
+        {"correction_interval": timedelta(0)},
+        {"full_resync_interval": timedelta(hours=-1)},
+        {"session_window": timedelta(0)},
+        {"next_day_hour_utc": 24},
+        {"next_day_hour_utc": -1},
+    ],
+)
+def test_invalid_policies_are_rejected(invalid):
+    with pytest.raises(ValueError):
+        SyncPolicy(**invalid)
+
+
+@pytest.mark.parametrize("field", ["correction_days", "correction_rounds"])
+@pytest.mark.parametrize("value", [0, -1, True, False])
+def test_correction_counts_must_be_integers_of_at_least_one(field, value):
+    with pytest.raises(ValueError, match=field):
+        SyncPolicy(**{field: value})
+
+
+def test_the_smallest_correction_counts_are_accepted():
+    policy = SyncPolicy(correction_days=1, correction_rounds=1)
+
+    assert (policy.correction_days, policy.correction_rounds) == (1, 1)
