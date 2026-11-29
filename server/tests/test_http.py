@@ -113,7 +113,12 @@ def test_server_errors_are_retried_with_growing_backoff():
 
 @pytest.mark.parametrize(
     ("retry_after", "expected_sleep"),
-    [("7", 7.0), ("999", 60.0), ("Wed, 21 Oct 2026 07:28:00 GMT", 1.25)],
+    [
+        ("7", 7.0),
+        ("999", 60.0),
+        ("Wed, 21 Oct 2026 07:28:00 GMT", 1.25),
+        ("²".encode(), 1.25),
+    ],
 )
 def test_retry_after_header_controls_the_wait(retry_after, expected_sleep):
     clock = FakeClock()
@@ -126,6 +131,67 @@ def test_retry_after_header_controls_the_wait(retry_after, expected_sleep):
     client.get_json("/races")
 
     assert clock.sleeps == [pytest.approx(expected_sleep)]
+
+
+@pytest.mark.parametrize(("max_requests", "seconds"), [(0, 1), (1, 0), (-1, 1)])
+def test_window_rejects_invalid_sizes(max_requests, seconds):
+    with pytest.raises(ValueError):
+        Window(max_requests, seconds)
+
+
+def test_client_rejects_zero_attempts():
+    with pytest.raises(ValueError):
+        build_client([], FakeClock(), max_attempts=0)
+
+
+@pytest.mark.parametrize("status", [500, 522, 524])
+def test_every_server_error_is_retried_then_raises_unavailable(status):
+    clock = FakeClock()
+    client, requests = build_client([httpx.Response(status, text=SECRET_BODY)] * 3, clock)
+
+    with pytest.raises(SourceUnavailableError) as error:
+        client.get_json("/races")
+
+    assert len(requests) == 3
+    assert len(clock.sleeps) == 2
+    assert str(status) in str(error.value)
+    assert SECRET_BODY not in str(error.value)
+
+
+@pytest.mark.parametrize("status", [501, 505])
+def test_permanent_server_errors_are_not_retried(status):
+    client, requests = build_client([httpx.Response(status)], FakeClock())
+
+    with pytest.raises(SourceUnavailableError) as error:
+        client.get_json("/races")
+
+    assert len(requests) == 1
+    assert str(status) in str(error.value)
+
+
+def test_decoding_errors_raise_response_error_without_retrying():
+    client, requests = build_client([httpx.DecodingError("bad gzip")], FakeClock())
+
+    with pytest.raises(SourceResponseError) as error:
+        client.get_json("/races")
+
+    assert len(requests) == 1
+    assert "bad gzip" not in str(error.value)
+
+
+def test_decoding_failure_logs_one_attempt_line_without_sensitive_values(caplog):
+    client, requests = build_client([httpx.DecodingError(SECRET_BODY)], FakeClock())
+    client._client.headers["X-Secret-Header"] = SECRET_HEADER
+
+    with caplog.at_level(logging.INFO), pytest.raises(SourceResponseError):
+        client.get_json("/races", {"season": 2031, "limit": SECRET_PARAM})
+
+    assert len(requests) == 1
+    assert caplog.messages == ["source=jolpica path=/races outcome=DecodingError attempt=1"]
+    assert {record.levelno for record in caplog.records} == {logging.INFO}
+    logged = caplog.text.lower()
+    for forbidden in ("2031", "limit", SECRET_PARAM, "x-secret-header", SECRET_HEADER, SECRET_BODY):
+        assert forbidden.lower() not in logged
 
 
 def test_exhausted_retries_raise_unavailable_without_leaking_the_body():
