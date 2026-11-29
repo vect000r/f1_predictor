@@ -167,3 +167,17 @@ def test_the_schedule_upsert_does_not_commit(db_session):
     db_session.rollback()
 
     assert db_session.scalars(select(Race)).all() == []
+
+
+def test_a_missing_round_with_only_qualifying_results_is_cancelled(db_session):
+    schedule = [make_schedule_race(number) for number in (1, 2, 3)]
+    upsert_schedule(db_session, schedule, MIN_SEASON)
+    driver, team = make_driver(db_session), make_constructor(db_session)
+    make_result(db_session, stored_race(db_session, 2), "qualifying", driver, team, 1)
+    make_result(db_session, stored_race(db_session, 3), "race", driver, team, 1)
+
+    result = upsert_schedule(db_session, [make_schedule_race(1)], MIN_SEASON)
+
+    assert result.changed == 1
+    assert stored_race(db_session, 2).cancelled is True
+    assert stored_race(db_session, 3).cancelled is False
