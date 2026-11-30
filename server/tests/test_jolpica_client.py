@@ -207,7 +207,8 @@ def test_a_server_that_does_not_advance_is_stopped(reported_offset):
 
     def handler(request):
         requests.append(request)
-        payload = schedule_payload([make_race_row()], total=50, limit=10, offset=reported_offset)
+        rows = [make_race_row() for _ in range(10)]
+        payload = schedule_payload(rows, total=50, limit=10, offset=reported_offset)
         return httpx.Response(200, json=payload)
 
     with pytest.raises(SourceResponseError, match="unexpected offset"):
