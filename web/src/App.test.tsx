@@ -7,7 +7,7 @@ import { renderWithProviders } from './test/render'
 const routes = [
   ['/', 'Home'],
   ['/schedule', 'Schedule'],
-  ['/races/2031/4', 'Race'],
+  ['/races/2031/4', 'Race not found'],
   ['/standings', 'Standings'],
   ['/drivers', 'Drivers'],
   ['/drivers/some_driver', 'Driver'],
@@ -17,10 +17,10 @@ const routes = [
 ]
 
 describe('App', () => {
-  it.each(routes)('renders the stub heading for %s', (route, heading) => {
+  it.each(routes)('renders the page heading for %s', async (route, heading) => {
     renderWithProviders(<App />, { route })
 
-    expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
   })
 
   it('shows the site name in the header as a link to the home page', () => {
