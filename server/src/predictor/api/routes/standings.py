@@ -1,3 +1,25 @@
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from predictor.api.deps import DbSession, season_year
+from predictor.api.queries.standings import driver_standing_rows, latest_driver_standings_round
+from predictor.api.schemas.standings import DriverStandings
 
 router = APIRouter()
+
+
+@router.get("/seasons/{year}/standings/drivers", response_model=DriverStandings)
+def read_driver_standings(
+    year: Annotated[int, Depends(season_year)],
+    db: DbSession,
+    round_number: Annotated[int | None, Query(alias="round", ge=1)] = None,
+) -> DriverStandings:
+    if round_number is None:
+        round_number = latest_driver_standings_round(db, year)
+        if round_number is None:
+            return DriverStandings(season=year, round=None, standings=[])
+    rows = driver_standing_rows(db, year, round_number)
+    if not rows:
+        raise HTTPException(status_code=404, detail="Not Found")
+    return DriverStandings(season=year, round=round_number, standings=rows)
