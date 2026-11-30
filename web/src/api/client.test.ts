@@ -44,6 +44,22 @@ describe('apiGet', () => {
     expect((error as ApiError).status).toBe(0)
   })
 
+  it.each([
+    ['a non-2xx response', async () => new Response('', { status: 503 })],
+    ['a network failure', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['a body that is not JSON', async () => new Response('not json', { status: 200 })],
+  ])('keeps the query string out of the message for %s', async (_name, respond) => {
+    stubFetch(respond)
+
+    const error = await apiGet('/api/predictions/race?season=2031&round=4').catch(
+      (caught: unknown) => caught,
+    )
+
+    const { message } = error as ApiError
+    expect(message).toContain('/api/predictions/race')
+    for (const leaked of ['?', 'season=', '2031']) expect(message).not.toContain(leaked)
+  })
+
   it('lets an aborted request through unchanged', async () => {
     const abortError = new DOMException('Aborted', 'AbortError')
     stubFetch(async () => {

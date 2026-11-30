@@ -1,12 +1,8 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { DISCLAIMER } from '../../lib/site'
 import { renderWithProviders } from '../../test/render'
 import Footer from './Footer'
-
-const DISCLAIMER =
-  'This is an unofficial project and is not associated in any way with the Formula 1 companies. ' +
-  'F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE WORLD CHAMPIONSHIP, GRAND PRIX and related marks ' +
-  'are trade marks of Formula One Licensing B.V.'
 
 describe('Footer', () => {
   it('links both data sources and the licence with rel=noreferrer', () => {

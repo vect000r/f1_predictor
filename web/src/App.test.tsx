@@ -39,6 +39,17 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: 'Drivers' })).not.toHaveAttribute('aria-current')
   })
 
+  it('styles the active link white with a caramel underline and the others silver', () => {
+    renderWithProviders(<App />, { route: '/schedule' })
+
+    const active = screen.getByRole('link', { name: 'Schedule' })
+    const inactive = screen.getByRole('link', { name: 'Drivers' })
+
+    expect(active).toHaveClass('text-white', 'underline', 'decoration-caramel')
+    expect(inactive).toHaveClass('text-silver')
+    expect(inactive).not.toHaveClass('underline')
+  })
+
   it('shows the footer on every page', () => {
     renderWithProviders(<App />, { route: '/standings' })
 

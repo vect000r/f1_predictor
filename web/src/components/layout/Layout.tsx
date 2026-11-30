@@ -11,7 +11,9 @@ const NAV_LINKS = [
 ]
 
 function navLinkClassName({ isActive }: { isActive: boolean }) {
-  return isActive ? 'font-bold text-caramel underline' : 'text-white hover:text-silver'
+  return isActive
+    ? 'font-bold text-white underline decoration-caramel decoration-2 underline-offset-4'
+    : 'text-silver hover:text-white'
 }
 
 export default function Layout() {
