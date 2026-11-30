@@ -55,6 +55,16 @@ class OpenF1SessionResult:
     durations: tuple[float | None, ...]
 
 
+@dataclass(frozen=True)
+class OpenF1Driver:
+    session_key: int
+    driver_number: int
+    name_acronym: str | None
+    first_name: str | None
+    last_name: str | None
+    team_name: str | None
+
+
 def session_kind(session_name: str | None) -> SessionKind | None:
     return SESSION_KINDS.get(session_name) if session_name else None
 
@@ -175,6 +185,17 @@ def parse_session_result(row: Mapping[str, Any]) -> OpenF1SessionResult:
     )
 
 
+def parse_driver(row: Mapping[str, Any]) -> OpenF1Driver:
+    return OpenF1Driver(
+        session_key=_int(row, "session_key"),
+        driver_number=_int(row, "driver_number"),
+        name_acronym=_optional_str(row, "name_acronym"),
+        first_name=_optional_str(row, "first_name"),
+        last_name=_optional_str(row, "last_name"),
+        team_name=_optional_str(row, "team_name"),
+    )
+
+
 def _unexpected_body(path: str) -> SourceResponseError:
     return SourceResponseError(SOURCE_NAME, f"{SOURCE_NAME} returned an unexpected body for {path}")
 
@@ -193,6 +214,9 @@ class OpenF1Client:
         return self._fetch_rows(
             "/session_result", {"session_key": session_key}, parse_session_result
         )
+
+    def drivers(self, session_key: int) -> list[OpenF1Driver]:
+        return self._fetch_rows("/drivers", {"session_key": session_key}, parse_driver)
 
     def _fetch_rows[Row](
         self, path: str, params: Mapping[str, str | int], parse: Callable[[Mapping[str, Any]], Row]
