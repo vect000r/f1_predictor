@@ -153,7 +153,7 @@ def test_a_non_final_page_with_fewer_rows_than_its_limit_is_an_error():
     with pytest.raises(SourceResponseError) as error:
         respond_with(payload).race_results(2030)
 
-    assert "fewer rows" in str(error.value)
+    assert "don't match its limit" in str(error.value)
     assert "Driver1" not in str(error.value)
 
 
