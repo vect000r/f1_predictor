@@ -26,7 +26,10 @@ def get_drivers(client, year=SEASON):
 
 
 def entries_by_driver(response):
-    return {entry["driver"]["id"]: entry for entry in response.json()["drivers"]}
+    entries = response.json()["drivers"]
+    ids = [entry["driver"]["id"] for entry in entries]
+    assert len(ids) == len(set(ids))
+    return {entry["driver"]["id"]: entry for entry in entries}
 
 
 def listed_ids(response):
@@ -112,13 +115,37 @@ def test_a_later_round_beats_a_higher_priority_session_of_an_earlier_round(
 def test_the_standing_comes_from_the_latest_round_with_standings(client, db, team_a):
     driver = make_driver(db, "ann_one")
     make_result(db, make_race(db, SEASON, 1), "race", driver, team_a, 1)
-    make_driver_standing(db, SEASON, 1, driver, 1, 25)
-    make_driver_standing(db, SEASON, 2, driver, 3, 31)
+    make_driver_standing(db, SEASON, 1, driver, 3, 25)
+    make_driver_standing(db, SEASON, 2, driver, 1, 31)
 
-    assert entries_by_driver(get_drivers(client))["ann_one"]["standing"] == {
-        "position": 3,
-        "points": 31.0,
+    response = get_drivers(client)
+
+    assert listed_ids(response) == ["ann_one"]
+    assert response.json()["drivers"][0]["standing"] == {"position": 1, "points": 31.0}
+
+
+def test_drivers_with_standings_in_several_rounds_are_listed_once_each(client, db, team_a):
+    race = make_race(db, SEASON, 1)
+    first, second = make_driver(db, "ann_one"), make_driver(db, "bob_two")
+    for driver, position in ((first, 1), (second, 2)):
+        make_result(db, race, "race", driver, team_a, position)
+    positions_and_points_by_round = {
+        1: ((1, 25), (2, 18)),
+        2: ((1, 43), (2, 40)),
+        3: ((2, 61), (1, 65)),
     }
+    for round_number, (first_row, second_row) in positions_and_points_by_round.items():
+        make_driver_standing(db, SEASON, round_number, first, *first_row)
+        make_driver_standing(db, SEASON, round_number, second, *second_row)
+
+    drivers = get_drivers(client).json()["drivers"]
+
+    assert [entry["driver"]["id"] for entry in drivers] == ["bob_two", "ann_one"]
+    assert len(drivers) == 2
+    assert [entry["standing"] for entry in drivers] == [
+        {"position": 1, "points": 65.0},
+        {"position": 2, "points": 61.0},
+    ]
 
 
 def test_a_driver_without_standings_has_a_null_standing(client, db, team_a):
