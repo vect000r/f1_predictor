@@ -1,3 +1,10 @@
+import PhaseBanner from '../components/home/PhaseBanner'
+
 export default function HomePage() {
-  return <h1 className="text-2xl font-bold">Home</h1>
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">Home</h1>
+      <PhaseBanner />
+    </div>
+  )
 }
