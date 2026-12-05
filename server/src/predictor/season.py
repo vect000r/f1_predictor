@@ -6,7 +6,7 @@ from typing import Literal
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
-from predictor.db.models import Race, RaceSession, SessionResult
+from predictor.db.models import Race, RaceSession, Season, SessionResult, SyncRun
 from predictor.domain import SessionKind
 
 RaceStatus = Literal["upcoming", "in_progress", "completed", "cancelled"]
@@ -120,3 +120,31 @@ def resolve_status(db: Session, now: dt.datetime, min_season: int) -> StatusInfo
         latest_completed_round=max(completed_in_display, default=None),
         next_event=next_event,
     )
+
+
+@dataclass(frozen=True)
+class SeasonSummary:
+    year: int
+    rounds: int
+    completed_rounds: int
+
+
+def latest_sync(db: Session) -> SyncRun | None:
+    stmt = (
+        select(SyncRun)
+        .where(SyncRun.finished_at.is_not(None))
+        .order_by(SyncRun.finished_at.desc(), SyncRun.id.desc())
+        .limit(1)
+    )
+    return db.scalars(stmt).first()
+
+
+def season_summaries(db: Session, min_season: int) -> list[SeasonSummary]:
+    years = db.scalars(
+        select(Season.year).where(Season.year >= min_season).order_by(Season.year.desc())
+    ).all()
+    rounds = active_race_counts(db, min_season)
+    completed = completed_rounds_by_season(db, min_season)
+    return [
+        SeasonSummary(year, rounds.get(year, 0), len(completed.get(year, ()))) for year in years
+    ]
