@@ -1,3 +1,4 @@
+import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -81,6 +82,19 @@ class JolpicaResult:
     laps: int | None
 
 
+@dataclass(frozen=True)
+class JolpicaQualifying:
+    season: int
+    round: int
+    driver: JolpicaDriver
+    constructor: JolpicaConstructor
+    car_number: int | None
+    position: int | None
+    q1: str | None
+    q2: str | None
+    q3: str | None
+
+
 def require(data: Any, key: str) -> Any:
     try:
         return data[key]
@@ -99,11 +113,35 @@ def require_int(data: Any, key: str) -> int:
     return to_int(require(data, key), key)
 
 
+def invalid_field(key: str) -> SourceResponseError:
+    return SourceResponseError(SOURCE, f"{SOURCE} response has an invalid {key}")
+
+
 def require_float(data: Any, key: str) -> float:
+    value = require(data, key)
     try:
-        return float(require(data, key))
+        number = float(value)
     except (TypeError, ValueError):
-        raise SourceResponseError(SOURCE, f"{SOURCE} response has an invalid {key}") from None
+        raise invalid_field(key) from None
+    if isinstance(value, bool) or not math.isfinite(number):
+        raise invalid_field(key)
+    return number
+
+
+def require_text(data: Any, key: str) -> str:
+    value = require(data, key)
+    if not isinstance(value, str):
+        raise invalid_field(key)
+    return value
+
+
+def optional_text(data: Mapping[str, Any], key: str) -> str | None:
+    value = data.get(key)
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str):
+        raise invalid_field(key)
+    return value
 
 
 def require_count(data: Any, key: str) -> int:
@@ -164,7 +202,7 @@ def parse_result(race: Mapping[str, Any], row: Mapping[str, Any]) -> JolpicaResu
         constructor=parse_constructor(require(row, "Constructor")),
         car_number=optional_int(row, "number"),
         position=optional_int(row, "position"),
-        position_text=require(row, "positionText"),
+        position_text=require_text(row, "positionText"),
         grid=optional_int(row, "grid"),
         points=require_float(row, "points"),
         status=row.get("status"),
@@ -172,14 +210,30 @@ def parse_result(race: Mapping[str, Any], row: Mapping[str, Any]) -> JolpicaResu
     )
 
 
-def merge_races(races: Sequence[Mapping[str, Any]], rows_key: str) -> list[JolpicaResult]:
-    grouped: dict[tuple[int, int], list[JolpicaResult]] = {}
+def parse_qualifying(race: Mapping[str, Any], row: Mapping[str, Any]) -> JolpicaQualifying:
+    return JolpicaQualifying(
+        season=require_int(race, "season"),
+        round=require_int(race, "round"),
+        driver=parse_driver(require(row, "Driver")),
+        constructor=parse_constructor(require(row, "Constructor")),
+        car_number=optional_int(row, "number"),
+        position=optional_int(row, "position"),
+        q1=optional_text(row, "Q1"),
+        q2=optional_text(row, "Q2"),
+        q3=optional_text(row, "Q3"),
+    )
+
+
+def merge_races[Row](
+    races: Sequence[Mapping[str, Any]],
+    rows_key: str,
+    parse_row: Callable[[Mapping[str, Any], Mapping[str, Any]], Row],
+) -> list[Row]:
+    grouped: dict[tuple[int, int], list[Row]] = {}
     for race in races:
         key = (require_int(race, "season"), require_int(race, "round"))
-        grouped.setdefault(key, []).extend(
-            parse_result(race, row) for row in require(race, rows_key)
-        )
-    return [result for results in grouped.values() for result in results]
+        grouped.setdefault(key, []).extend(parse_row(race, row) for row in require(race, rows_key))
+    return [row for rows in grouped.values() for row in rows]
 
 
 def race_row_counter(rows_key: str) -> Callable[[list[Any]], int]:
@@ -250,6 +304,11 @@ class JolpicaClient:
     def sprint_results(self, season: int, round_number: int | None = None) -> list[JolpicaResult]:
         return self._results(season, round_number, "sprint", "SprintResults")
 
+    def qualifying(self, season: int, round_number: int | None = None) -> list[JolpicaQualifying]:
+        return self._race_rows(
+            season, round_number, "qualifying", "QualifyingResults", parse_qualifying
+        )
+
     def fetch_all(
         self,
         path: str,
@@ -280,7 +339,7 @@ class JolpicaClient:
                 raise SourceResponseError(SOURCE, f"{SOURCE} returned a limit of 0 for {path}")
             if self._count_rows(path, page, row_counter) != reported_limit:
                 raise SourceResponseError(
-                    SOURCE, f"{SOURCE} returned fewer rows than its limit for {path}"
+                    SOURCE, f"{SOURCE} returned rows that don't match its limit for {path}"
                 )
 
     def fetch_parsed[Row](
@@ -306,11 +365,21 @@ class JolpicaClient:
     def _results(
         self, season: int, round_number: int | None, endpoint: str, rows_key: str
     ) -> list[JolpicaResult]:
+        return self._race_rows(season, round_number, endpoint, rows_key, parse_result)
+
+    def _race_rows[Row](
+        self,
+        season: int,
+        round_number: int | None,
+        endpoint: str,
+        rows_key: str,
+        parse_row: Callable[[Mapping[str, Any], Mapping[str, Any]], Row],
+    ) -> list[Row]:
         scope = str(season) if round_number is None else f"{season}/{round_number}"
         path = f"{scope}/{endpoint}/"
         races = self.fetch_all(path, "RaceTable", "Races", race_row_counter(rows_key))
         try:
-            return merge_races(races, rows_key)
+            return merge_races(races, rows_key, parse_row)
         except (AttributeError, KeyError, TypeError, ValueError):
             raise unexpected_body(path) from None
 
