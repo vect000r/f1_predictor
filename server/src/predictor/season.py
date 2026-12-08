@@ -96,6 +96,39 @@ def find_next_event(db: Session, now: dt.datetime, min_season: int) -> NextEvent
     return NextEvent(*row) if row else None
 
 
+def next_race(db: Session, season: int) -> Race | None:
+    completed_race_ids = (
+        select(RaceSession.race_id)
+        .join(SessionResult, SessionResult.session_id == RaceSession.id)
+        .where(RaceSession.kind == SessionKind.RACE)
+    )
+    stmt = (
+        select(Race)
+        .where(Race.season == season, Race.cancelled.is_(False), Race.id.not_in(completed_race_ids))
+        .order_by(Race.round)
+        .limit(1)
+    )
+    return db.scalars(stmt).first()
+
+
+def latest_completed_race(db: Session, min_season: int, season: int | None = None) -> Race | None:
+    stmt = (
+        select(Race)
+        .join(RaceSession, RaceSession.race_id == Race.id)
+        .join(SessionResult, SessionResult.session_id == RaceSession.id)
+        .where(
+            Race.cancelled.is_(False),
+            RaceSession.kind == SessionKind.RACE,
+            Race.season >= min_season,
+        )
+        .order_by(Race.season.desc(), Race.round.desc())
+        .limit(1)
+    )
+    if season is not None:
+        stmt = stmt.where(Race.season == season)
+    return db.scalars(stmt).first()
+
+
 def season_phase(completed_count: int, active_count: int) -> Phase:
     if completed_count == 0:
         return "pre_season"
