@@ -95,6 +95,27 @@ class JolpicaQualifying:
     q3: str | None
 
 
+@dataclass(frozen=True)
+class JolpicaDriverStanding:
+    season: int
+    round: int
+    driver: JolpicaDriver
+    constructor: JolpicaConstructor | None
+    position: int | None
+    points: float
+    wins: int
+
+
+@dataclass(frozen=True)
+class JolpicaConstructorStanding:
+    season: int
+    round: int
+    constructor: JolpicaConstructor
+    position: int | None
+    points: float
+    wins: int
+
+
 def require(data: Any, key: str) -> Any:
     try:
         return data[key]
@@ -224,6 +245,34 @@ def parse_qualifying(race: Mapping[str, Any], row: Mapping[str, Any]) -> Jolpica
     )
 
 
+def parse_driver_standing(
+    standings_list: Mapping[str, Any], row: Mapping[str, Any]
+) -> JolpicaDriverStanding:
+    constructors = row.get("Constructors") or []
+    return JolpicaDriverStanding(
+        season=require_int(standings_list, "season"),
+        round=require_int(standings_list, "round"),
+        driver=parse_driver(require(row, "Driver")),
+        constructor=parse_constructor(constructors[-1]) if constructors else None,
+        position=optional_int(row, "position"),
+        points=require_float(row, "points"),
+        wins=require_int(row, "wins"),
+    )
+
+
+def parse_constructor_standing(
+    standings_list: Mapping[str, Any], row: Mapping[str, Any]
+) -> JolpicaConstructorStanding:
+    return JolpicaConstructorStanding(
+        season=require_int(standings_list, "season"),
+        round=require_int(standings_list, "round"),
+        constructor=parse_constructor(require(row, "Constructor")),
+        position=optional_int(row, "position"),
+        points=require_float(row, "points"),
+        wins=require_int(row, "wins"),
+    )
+
+
 def merge_races[Row](
     races: Sequence[Mapping[str, Any]],
     rows_key: str,
@@ -309,6 +358,22 @@ class JolpicaClient:
             season, round_number, "qualifying", "QualifyingResults", parse_qualifying
         )
 
+    def driver_standings(self, season: int, round_number: int) -> list[JolpicaDriverStanding]:
+        return self._standings(
+            season, round_number, "driverstandings", "DriverStandings", parse_driver_standing
+        )
+
+    def constructor_standings(
+        self, season: int, round_number: int
+    ) -> list[JolpicaConstructorStanding]:
+        return self._standings(
+            season,
+            round_number,
+            "constructorstandings",
+            "ConstructorStandings",
+            parse_constructor_standing,
+        )
+
     def fetch_all(
         self,
         path: str,
@@ -374,14 +439,34 @@ class JolpicaClient:
         endpoint: str,
         rows_key: str,
         parse_row: Callable[[Mapping[str, Any], Mapping[str, Any]], Row],
+        table_key: str = "RaceTable",
+        list_key: str = "Races",
     ) -> list[Row]:
         scope = str(season) if round_number is None else f"{season}/{round_number}"
         path = f"{scope}/{endpoint}/"
-        races = self.fetch_all(path, "RaceTable", "Races", race_row_counter(rows_key))
+        races = self.fetch_all(path, table_key, list_key, race_row_counter(rows_key))
         try:
             return merge_races(races, rows_key, parse_row)
         except (AttributeError, KeyError, TypeError, ValueError):
             raise unexpected_body(path) from None
+
+    def _standings[Row](
+        self,
+        season: int,
+        round_number: int,
+        endpoint: str,
+        rows_key: str,
+        parse_row: Callable[[Mapping[str, Any], Mapping[str, Any]], Row],
+    ) -> list[Row]:
+        return self._race_rows(
+            season,
+            round_number,
+            endpoint,
+            rows_key,
+            parse_row,
+            table_key="StandingsTable",
+            list_key="StandingsLists",
+        )
 
     def _schedule(self, season_segment: str) -> list[JolpicaRace]:
         return self.fetch_parsed(f"{season_segment}/races/", "RaceTable", "Races", parse_race)
