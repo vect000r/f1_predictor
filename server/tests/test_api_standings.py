@@ -1,7 +1,13 @@
 import pytest
 from sqlalchemy import event
 
-from factories import make_constructor, make_driver, make_driver_standing, make_season
+from factories import (
+    make_constructor,
+    make_constructor_standing,
+    make_driver,
+    make_driver_standing,
+    make_season,
+)
 from predictor.settings import Settings
 
 SEASON = 2031
@@ -181,4 +187,133 @@ def test_the_number_of_queries_does_not_depend_on_the_number_of_drivers(client, 
     many = count_statements(db, lambda: get_standings(client))
 
     assert len(get_standings(client).json()["standings"]) == 22
+    assert many == few
+
+
+CONSTRUCTORS_URL = "/api/seasons/{year}/standings/constructors"
+CONSTRUCTOR_ROW_KEYS = {"position", "constructor", "points", "wins"}
+OUT_OF_RANGE_ROUND = "99999999999999999999"
+
+
+def get_constructor_standings(client, year=SEASON, **params):
+    return client.get(CONSTRUCTORS_URL.format(year=year), params=params)
+
+
+def constructor_ids(response):
+    return [row["constructor"]["id"] for row in response.json()["standings"]]
+
+
+@pytest.fixture
+def constructor_rounds(db):
+    first, second = make_constructor(db, "team_a"), make_constructor(db, "team_b")
+    make_constructor_standing(db, SEASON, 1, first, 1, 40, wins=1)
+    make_constructor_standing(db, SEASON, 1, second, 2, 20)
+    make_constructor_standing(db, SEASON, 2, second, 1, 70, wins=1)
+    make_constructor_standing(db, SEASON, 2, first, 2, 60, wins=1)
+
+
+def test_constructor_standings_default_to_the_latest_round(client, constructor_rounds):
+    body = get_constructor_standings(client).json()
+
+    assert (body["season"], body["round"]) == (SEASON, 2)
+    assert [
+        (row["constructor"]["id"], row["position"], row["points"]) for row in body["standings"]
+    ] == [
+        ("team_b", 1, 70.0),
+        ("team_a", 2, 60.0),
+    ]
+
+
+def test_an_explicit_constructor_round_returns_that_round(client, constructor_rounds):
+    body = get_constructor_standings(client, round=1).json()
+
+    assert body["round"] == 1
+    assert [(row["constructor"]["id"], row["wins"]) for row in body["standings"]] == [
+        ("team_a", 1),
+        ("team_b", 0),
+    ]
+
+
+def test_every_constructor_field_is_present_including_a_null_position(client, db):
+    make_constructor_standing(db, SEASON, 1, make_constructor(db, "team_a"), None, 0)
+
+    body = get_constructor_standings(client).json()
+
+    assert set(body) == {"season", "round", "standings"}
+    assert set(body["standings"][0]) == CONSTRUCTOR_ROW_KEYS
+    assert set(body["standings"][0]["constructor"]) == CONSTRUCTOR_KEYS
+    assert body["standings"][0]["position"] is None
+
+
+def test_constructor_ordering_puts_missing_positions_last(client, db):
+    rows = [("team_z", None, 5), ("team_b", 2, 30), ("team_a", 2, 40), ("team_c", 1, 50)]
+    for constructor_id, position, points in rows:
+        make_constructor_standing(
+            db, SEASON, 1, make_constructor(db, constructor_id), position, points
+        )
+
+    assert constructor_ids(get_constructor_standings(client)) == [
+        "team_c",
+        "team_a",
+        "team_b",
+        "team_z",
+    ]
+
+
+def test_a_constructor_round_without_standings_is_not_found(client, constructor_rounds):
+    response = get_constructor_standings(client, round=3)
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Not Found"}
+
+
+def test_a_season_without_constructor_standings_returns_a_null_round(client, db):
+    make_season(db, SEASON)
+
+    response = get_constructor_standings(client)
+
+    assert response.status_code == 200
+    assert response.json() == {"season": SEASON, "round": None, "standings": []}
+
+
+def test_constructor_standings_of_other_seasons_are_not_mixed_in(client, db):
+    team = make_constructor(db, "team_a")
+    make_constructor_standing(db, SEASON, 1, team, 1, 25)
+    make_constructor_standing(db, OTHER_SEASON, 1, team, 1, 77)
+
+    assert get_constructor_standings(client).json()["standings"][0]["points"] == 25.0
+    assert (
+        get_constructor_standings(client, year=OTHER_SEASON).json()["standings"][0]["points"]
+        == 77.0
+    )
+
+
+def test_constructor_standings_for_an_unknown_season_are_not_found(client):
+    assert get_constructor_standings(client, year=SEASON + 50).status_code == 404
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "abc", OUT_OF_RANGE_ROUND])
+def test_an_invalid_constructor_round_is_rejected(client, db, value):
+    make_season(db, SEASON)
+
+    assert get_constructor_standings(client, round=value).status_code == 422
+
+
+def test_an_out_of_range_driver_round_is_rejected(client, db):
+    make_season(db, SEASON)
+
+    assert get_standings(client, round=OUT_OF_RANGE_ROUND).status_code == 422
+
+
+def test_constructor_query_count_does_not_depend_on_the_number_of_constructors(client, db):
+    def add_constructors(count):
+        for index in range(count):
+            team = make_constructor(db, f"team_{count}_{index}")
+            make_constructor_standing(db, SEASON, 1, team, index + 1, 100 - index)
+
+    add_constructors(2)
+    few = count_statements(db, lambda: get_constructor_standings(client))
+    add_constructors(10)
+    many = count_statements(db, lambda: get_constructor_standings(client))
+
     assert many == few
