@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { isPositiveSafeInt } from '../lib/params'
 import { ApiError, apiGet } from './client'
 import type {
   ChampionshipPredictionResponse,
@@ -29,11 +30,11 @@ function retryTransientErrors(failureCount: number, error: Error): boolean {
 }
 
 function isPositiveInteger(value: number | undefined): value is number {
-  return value !== undefined && Number.isInteger(value) && value > 0
+  return value !== undefined && isPositiveSafeInt(value)
 }
 
 function isOptionalPositiveInteger(value: number | undefined): boolean {
-  return value === undefined || isPositiveInteger(value)
+  return value === undefined || isPositiveSafeInt(value)
 }
 
 function withQuery(path: string, params: QueryParams): string {

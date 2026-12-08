@@ -6,16 +6,10 @@ import DriverCard from '../components/drivers/DriverCard'
 import Empty from '../components/states/Empty'
 import ErrorMessage from '../components/states/ErrorMessage'
 import Loading from '../components/states/Loading'
+import { parsePositiveIntParam } from '../lib/params'
 
 const SEASON_PARAM = 'season'
 const NOT_FOUND_STATUS = 404
-const DIGITS = /^\d+$/
-
-function parseSeason(value: string | null): number | undefined {
-  if (value === null || !DIGITS.test(value)) return undefined
-  const year = Number(value)
-  return year > 0 ? year : undefined
-}
 
 interface SeasonDriversProps {
   season: number
@@ -43,7 +37,7 @@ function SeasonDrivers({ season }: SeasonDriversProps) {
 export default function DriversPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const status = useStatus()
-  const urlSeason = parseSeason(searchParams.get(SEASON_PARAM))
+  const urlSeason = parsePositiveIntParam(searchParams.get(SEASON_PARAM)) ?? undefined
   const season = urlSeason ?? status.data?.standings_season ?? status.data?.season ?? undefined
 
   let body = <Empty message="No driver data yet." />
