@@ -4,6 +4,7 @@ import { ApiError } from '../api/client'
 import { useDriver, useStatus } from '../api/queries'
 import type { DriverDetail } from '../api/types'
 import DriverAvatar from '../components/DriverAvatar'
+import DriverResultsTable from '../components/drivers/DriverResultsTable'
 import Empty from '../components/states/Empty'
 import ErrorMessage from '../components/states/ErrorMessage'
 import Loading from '../components/states/Loading'
@@ -100,7 +101,7 @@ export default function DriverPage() {
     )
   }
 
-  const { driver, constructors, standing } = data
+  const { driver, constructors, standing, results } = data
   const currentConstructor = constructors.at(-1) ?? null
   return (
     <Frame title={`${driver.given_name} ${driver.family_name}`}>
@@ -112,6 +113,7 @@ export default function DriverPage() {
           <p className="font-bold">{describeStanding(standing)}</p>
         </div>
       </div>
+      <DriverResultsTable results={results} season={season} />
     </Frame>
   )
 }
