@@ -1,6 +1,8 @@
 import LatestPodium from '../components/home/LatestPodium'
 import NextEventCard from '../components/home/NextEventCard'
 import PhaseBanner from '../components/home/PhaseBanner'
+import PredictionPreview from '../components/home/PredictionPreview'
+import StandingsPreview from '../components/home/StandingsPreview'
 
 export default function HomePage() {
   return (
@@ -9,6 +11,8 @@ export default function HomePage() {
       <PhaseBanner />
       <NextEventCard />
       <LatestPodium />
+      <StandingsPreview />
+      <PredictionPreview />
     </div>
   )
 }
