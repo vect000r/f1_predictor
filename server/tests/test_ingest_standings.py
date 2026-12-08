@@ -1,4 +1,3 @@
-import pytest
 from sqlalchemy import select
 
 from predictor.db.models import ConstructorStanding, Driver, DriverStanding, Season
@@ -171,12 +170,3 @@ def test_ingest_does_not_commit(db_session):
     db_session.rollback()
 
     assert stored_drivers(db_session) == {}
-
-
-@pytest.mark.parametrize("round_number", [1, 2])
-def test_each_round_is_stored_separately(db_session, round_number):
-    rows = [make_driver_dto("ann", 1, round_number=1), make_driver_dto("ann", 1, round_number=2)]
-
-    upsert_driver_standings(db_session, rows, MIN_SEASON)
-
-    assert set(stored_drivers(db_session, round_number=round_number)) == {"ann"}

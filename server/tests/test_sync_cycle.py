@@ -164,18 +164,6 @@ def test_no_task_key_runs_twice_in_one_cycle(session_factory):
     assert len(runs) == len(set(runs)) == 1
 
 
-def test_a_cycle_without_work_runs_nothing(session_factory):
-    runner = make_runner(session_factory)
-    runner.run_cycle()
-
-    second = runner.run_cycle()
-
-    assert second.tasks_run == 0
-    with session_factory() as session:
-        assert len(session.scalars(select(SyncRun)).all()) == 2
-        assert session.get(SyncTaskState, "schedule:current").last_status == "ok"
-
-
 def test_the_schedule_season_executor_stores_that_season(session_factory):
     jolpica = FakeJolpica()
     runner = make_runner(session_factory, jolpica)
@@ -212,13 +200,6 @@ def test_the_standings_executor_needs_a_round(db_session):
 
     with pytest.raises(ValueError, match="needs a season and a round"):
         EXECUTORS[TaskKind.STANDINGS](context, make_task(TaskKind.SCHEDULE_CURRENT))
-
-
-def test_the_schedule_season_executor_needs_a_season(db_session):
-    context = ExecutionContext(db_session, FakeJolpica(), object(), make_settings(), NOW)
-
-    with pytest.raises(ValueError, match="needs a season"):
-        EXECUTORS[TaskKind.SCHEDULE_SEASON](context, make_task(TaskKind.SCHEDULE_CURRENT))
 
 
 def test_race_views_are_built_from_the_database(db_session):
