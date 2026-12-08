@@ -204,6 +204,9 @@ class OpenF1Client:
     def __init__(self, api: ApiClient) -> None:
         self._api = api
 
+    def close(self) -> None:
+        self._api.close()
+
     def meetings(self, year: int) -> list[OpenF1Meeting]:
         return self._fetch_rows("/meetings", {"year": year}, parse_meeting)
 

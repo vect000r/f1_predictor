@@ -173,11 +173,7 @@ class SyncRunner:
     def run_tasks(self, tasks: Sequence[SyncTask]) -> CycleReport:
         report = CycleReport()
         for task in tasks:
-            executor = self._executors.get(task.kind)
-            if executor is None:
-                logger.info("skipping task %s: no executor for %s", task.key, task.kind)
-                continue
-            report = self._add(report, task, *self._run_one(executor, task))
+            report = self._add(report, task, *self._run_one(task))
         return report
 
     @staticmethod
@@ -189,14 +185,14 @@ class SyncRunner:
             failed_keys=(*report.failed_keys, task.key) if failed else report.failed_keys,
         )
 
-    def _run_one(self, executor: Executor, task: SyncTask) -> tuple[int, bool]:
+    def _run_one(self, task: SyncTask) -> tuple[int, bool]:
         now = self._clock()
         try:
             with self._session_factory() as session:
                 context = ExecutionContext(
                     session, self._jolpica, self._openf1, self._settings, now
                 )
-                result = executor(context, task)
+                result = self._executors[task.kind](context, task)
                 record_attempt(session, task.key, now, succeeded=True)
                 session.commit()
         except Exception as error:

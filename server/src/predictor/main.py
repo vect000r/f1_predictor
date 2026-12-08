@@ -9,14 +9,36 @@ from predictor.api.router import api_router
 from predictor.db.engine import create_db_engine, make_session_factory
 from predictor.logging_setup import configure_logging
 from predictor.settings import Settings, get_settings
+from predictor.sync.factory import create_sync_runner
+from predictor.sync.scheduler import SyncScheduler
 from predictor.web import SecurityHeadersMiddleware, mount_frontend
 
 GZIP_MINIMUM_SIZE = 1000
+SECONDS_PER_MINUTE = 60
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    yield
+    settings: Settings = app.state.settings
+    if not settings.sync_enabled:
+        try:
+            yield
+        finally:
+            app.state.engine.dispose()
+        return
+    runner = create_sync_runner(settings)
+    scheduler = SyncScheduler(
+        runner.run_cycle,
+        settings.sync_interval_minutes * SECONDS_PER_MINUTE,
+        settings.sync_startup_delay_seconds,
+    )
+    scheduler.start()
+    try:
+        yield
+    finally:
+        await scheduler.stop()
+        runner.close()
+        app.state.engine.dispose()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

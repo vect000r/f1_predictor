@@ -65,7 +65,7 @@ def db(connection):
 
 @pytest.fixture
 def client(db, database_url):
-    app = create_app(Settings(_env_file=None, database_url=database_url))
+    app = create_app(Settings(_env_file=None, database_url=database_url, sync_enabled=False))
 
     def override_get_db():
         yield db
