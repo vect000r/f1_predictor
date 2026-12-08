@@ -26,3 +26,19 @@ class ConstructorStandings(ApiModel):
     season: int
     round: int | None
     standings: list[ConstructorStandingRow]
+
+
+class HistoryRound(ApiModel):
+    round: int
+    race_name: str | None
+
+
+class DriverHistory(ApiModel):
+    driver: DriverRef
+    points: list[float | None]
+
+
+class StandingsHistory(ApiModel):
+    season: int
+    rounds: list[HistoryRound]
+    drivers: list[DriverHistory]
