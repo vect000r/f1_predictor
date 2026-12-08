@@ -1,3 +1,10 @@
+import RacePredictionPanel from '../components/predictions/RacePredictionPanel'
+
 export default function PredictionsPage() {
-  return <h1 className="text-2xl font-bold">Predictions</h1>
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">Predictions</h1>
+      <RacePredictionPanel />
+    </div>
+  )
 }
