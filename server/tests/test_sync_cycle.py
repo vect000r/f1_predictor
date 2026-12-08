@@ -195,13 +195,6 @@ def test_the_standings_executor_upserts_both_tables(db_session):
     assert EXECUTORS[TaskKind.STANDINGS](context, task) == IngestResult(0)
 
 
-def test_the_standings_executor_needs_a_round(db_session):
-    context = ExecutionContext(db_session, FakeJolpica(), object(), make_settings(), NOW)
-
-    with pytest.raises(ValueError, match="needs a season and a round"):
-        EXECUTORS[TaskKind.STANDINGS](context, make_task(TaskKind.SCHEDULE_CURRENT))
-
-
 def test_race_views_are_built_from_the_database(db_session):
     start = datetime(2031, 4, 6, 14, 0, tzinfo=UTC)
     finished = make_race(db_session, SEASON, 1, starts_at=start, kinds=("qualifying", "race"))

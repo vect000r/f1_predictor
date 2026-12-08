@@ -78,20 +78,6 @@ def constructor_entries(
     return entries
 
 
-def upsert_driver_standings(
-    db: Session, rows: Sequence[JolpicaDriverStanding], min_season: int
-) -> IngestResult:
-    return upsert_standings(db, rows, min_season, DriverStanding, "driver_id", driver_entries)
-
-
-def upsert_constructor_standings(
-    db: Session, rows: Sequence[JolpicaConstructorStanding], min_season: int
-) -> IngestResult:
-    return upsert_standings(
-        db, rows, min_season, ConstructorStanding, "constructor_id", constructor_entries
-    )
-
-
 def upsert_standings(
     db: Session,
     rows: Sequence[Any],
