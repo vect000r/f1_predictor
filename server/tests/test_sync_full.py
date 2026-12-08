@@ -174,3 +174,9 @@ def test_round_corrections_refetch_one_round(runner, session_factory, jolpica):
     assert (report.tasks_failed, report.changed) == (0, 0)
     assert "sprint_results" not in jolpica.calls
     assert {"qualifying", "race_results", "driver_standings"} <= set(jolpica.calls)
+
+
+def test_stored_seasons_lists_seasons_from_the_minimum(runner, session_factory):
+    runner.run_tasks([make_task(TaskKind.SCHEDULE_SEASON, SEASON)])
+
+    assert runner.stored_seasons() == [SEASON]
