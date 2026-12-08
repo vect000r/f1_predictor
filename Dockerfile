@@ -6,7 +6,7 @@ COPY web/ ./
 RUN npm run build
 RUN test -z "$(find dist -name '*.map')"
 
-FROM python:3.13-slim AS server-build
+FROM python:3.15-slim AS server-build
 COPY --from=ghcr.io/astral-sh/uv:0.12.17 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
@@ -15,7 +15,7 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY server/ ./
 RUN uv sync --locked --no-dev
 
-FROM python:3.13-slim AS runtime
+FROM python:3.15-slim AS runtime
 RUN groupadd --gid 1000 app && useradd --uid 1000 --gid 1000 --no-create-home app
 COPY --from=server-build /app /app
 COPY --from=web-build /web/dist /app/static
