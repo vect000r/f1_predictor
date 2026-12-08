@@ -47,3 +47,36 @@ jobs:
       - run: npm run lint
       - run: npm run test
       - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image
+        run: docker build -t predictor:ci .
+      - name: Start container
+        run: |
+          docker volume create predictor-ci-data
+          docker run -d --name predictor-ci -p 8080:8080 \
+            -e SYNC_ENABLED=false \
+            -e DATABASE_URL=sqlite:////data/app.db \
+            -v predictor-ci-data:/data \
+            predictor:ci
+      - name: Wait for health
+        run: |
+          curl --fail --silent --retry 30 --retry-delay 2 --retry-connrefused --retry-all-errors \
+            http://localhost:8080/healthz
+      - name: Smoke checks
+        run: |
+          curl --fail --silent http://localhost:8080/ | grep -q 'id="root"'
+          curl --fail --silent http://localhost:8080/api/status | jq -e 'has("phase")'
+          curl --fail --silent --output /dev/null http://localhost:8080/api/openapi.json
+      - name: Check static contents
+        run: |
+          docker exec predictor-ci sh -c 'test -z "$(find /app/static -name "*.map")"'
+          docker exec predictor-ci sh -c 'test -f /app/static/index.html && test -d /app/static/assets'
+          docker exec predictor-ci sh -c 'test -z "$(find /app/static -mindepth 1 -maxdepth 1 ! -name index.html ! -name assets ! -name "*.svg" ! -name "*.ico" ! -name "*.png" ! -name "*.txt" ! -name "*.webmanifest")"'
+      - name: Container logs
+        if: failure()
+        run: docker logs predictor-ci
