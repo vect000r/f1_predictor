@@ -14,7 +14,7 @@ from predictor.ingest.openf1 import ingest_openf1_results
 from predictor.ingest.openf1_drivers import build_driver_map
 from predictor.ingest.openf1_races import find_openf1_session, match_race
 from predictor.ingest.qualifying import upsert_qualifying
-from predictor.ingest.results import upsert_race_results
+from predictor.ingest.results import find_race_session, upsert_race_results
 from predictor.ingest.schedule import upsert_schedule
 from predictor.ingest.standings import upsert_constructor_standings, upsert_driver_standings
 from predictor.settings import Settings
@@ -164,9 +164,39 @@ def try_openf1_fallback(
         return IngestResult()
 
 
+def run_round_corrections(context: ExecutionContext, task: SyncTask) -> IngestResult:
+    season, round_number = require_round(task)
+    kinds = [SessionKind.QUALIFYING]
+    if find_race_session(context.session, season, round_number, SessionKind.SPRINT):
+        kinds.append(SessionKind.SPRINT)
+    kinds.append(SessionKind.RACE)
+    result = IngestResult()
+    for kind in kinds:
+        rows = fetch_jolpica_rows(context.jolpica, kind, season, round_number)
+        result += store_jolpica_rows(context, kind, rows)
+    return result + store_standings(context, season, round_number)
+
+
+def run_season_full(context: ExecutionContext, task: SyncTask) -> IngestResult:
+    season = require_season(task)
+    jolpica = context.jolpica
+    result = upsert_schedule(context.session, jolpica.schedule(season), context.settings.min_season)
+    rounds: set[int] = set()
+    for kind in (SessionKind.QUALIFYING, SessionKind.SPRINT, SessionKind.RACE):
+        rows = fetch_jolpica_rows(jolpica, kind, season, None)
+        result += store_jolpica_rows(context, kind, rows)
+        if kind is SessionKind.RACE:
+            rounds = {row.round for row in rows}
+    for round_number in sorted(rounds):
+        result += store_standings(context, season, round_number)
+    return result
+
+
 EXECUTORS: Mapping[TaskKind, Executor] = {
     TaskKind.SCHEDULE_CURRENT: run_schedule_current,
     TaskKind.SCHEDULE_SEASON: run_schedule_season,
     TaskKind.STANDINGS: run_standings,
     TaskKind.SESSION_RESULTS: run_session_results,
+    TaskKind.ROUND_CORRECTIONS: run_round_corrections,
+    TaskKind.SEASON_FULL: run_season_full,
 }

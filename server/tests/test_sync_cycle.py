@@ -126,15 +126,17 @@ def test_finish_run_with_an_unknown_id_raises_a_clear_lookup_error(session_facto
 def test_an_empty_database_and_one_cycle_store_the_schedule(session_factory):
     jolpica = FakeJolpica()
 
-    report = make_runner(session_factory, jolpica).run_cycle()
+    executors = {**EXECUTORS, TaskKind.SEASON_FULL: lambda context, task: IngestResult()}
+
+    report = make_runner(session_factory, jolpica, executors).run_cycle()
 
     with session_factory() as session:
         stored = session.scalars(select(Race).order_by(Race.round)).all()
         run = session.scalars(select(SyncRun)).one()
     assert [race.round for race in stored] == [1, 2]
     assert jolpica.calls == ["current_schedule"]
-    assert (report.tasks_run, report.tasks_failed) == (1, 0)
-    assert (run.status, run.tasks_run, run.tasks_failed) == ("ok", 1, 0)
+    assert (report.tasks_run, report.tasks_failed) == (2, 0)
+    assert (run.status, run.tasks_run, run.tasks_failed) == ("ok", 2, 0)
     assert run.finished_at == NOW
 
 

@@ -1,4 +1,3 @@
-import logging
 from datetime import UTC, datetime
 
 import pytest
@@ -88,15 +87,11 @@ def test_a_failing_task_does_not_stop_the_others(runner, session_factory):
     assert state_of(session_factory, BAD_TASK.key).last_status == "failed"
 
 
-def test_a_task_without_an_executor_is_skipped_without_a_state_change(
-    runner, session_factory, caplog
-):
-    with caplog.at_level(logging.INFO):
-        report = runner.run_tasks([UNREGISTERED_TASK])
+def test_a_task_without_an_executor_fails_and_is_recorded(runner, session_factory):
+    report = runner.run_tasks([UNREGISTERED_TASK])
 
-    assert report == CycleReport()
-    assert state_of(session_factory, UNREGISTERED_TASK.key) is None
-    assert any(UNREGISTERED_TASK.key in message for message in caplog.messages)
+    assert (report.tasks_run, report.tasks_failed) == (1, 1)
+    assert state_of(session_factory, UNREGISTERED_TASK.key).last_status == "failed"
 
 
 def test_the_run_is_ok_when_no_task_failed(runner, session_factory):
