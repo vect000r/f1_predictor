@@ -194,4 +194,46 @@ describe('RacePage', () => {
 
     expect(within(table).getByText('1:19.000')).toBeVisible()
   })
+
+  it('shows the prediction comparison for the race', async () => {
+    const prediction = {
+      season: 2031,
+      round: 4,
+      race_name: 'Test Grand Prix',
+      state: 'completed',
+      unavailable_reason: null,
+      basis: 'qualifying',
+      entries: [
+        { predicted_position: 1, driver: DRIVER_ONE, constructor: TEAM, actual_position: 2 },
+      ],
+      backtest: null,
+    }
+    renderRacePage('/races/2031/4', {
+      [RACE_URL]: raceDetail(),
+      '/api/predictions/race?season=2031&round=4': prediction,
+    })
+
+    expect(await screen.findByRole('heading', { name: 'Prediction vs actual' })).toBeVisible()
+    expect(screen.getByText('Average error: 1.0 positions')).toBeVisible()
+  })
+
+  it('leaves out the prediction when it is unavailable', async () => {
+    renderRacePage('/races/2031/4', {
+      [RACE_URL]: raceDetail(),
+      '/api/predictions/race?season=2031&round=4': {
+        season: null,
+        round: null,
+        race_name: null,
+        state: 'unavailable',
+        unavailable_reason: 'insufficient_data',
+        basis: null,
+        entries: [],
+        backtest: null,
+      },
+    })
+
+    await screen.findByRole('heading', { name: 'Sessions' })
+
+    expect(screen.queryByRole('heading', { name: /Prediction/ })).not.toBeInTheDocument()
+  })
 })

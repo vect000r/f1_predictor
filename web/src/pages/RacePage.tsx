@@ -4,6 +4,7 @@ import { ApiError } from '../api/client'
 import { useRace } from '../api/queries'
 import type { CircuitRef } from '../api/types'
 import RaceStatusBadge from '../components/RaceStatusBadge'
+import PredictionVsActual from '../components/race/PredictionVsActual'
 import QualifyingTable from '../components/race/QualifyingTable'
 import ResultTable from '../components/race/ResultTable'
 import SessionList from '../components/race/SessionList'
@@ -75,6 +76,7 @@ export default function RacePage() {
       <ResultSection title="Qualifying" isEmpty={race.results.qualifying.length === 0}>
         <QualifyingTable rows={race.results.qualifying} />
       </ResultSection>
+      <PredictionVsActual season={season} round={round} />
       <section className="space-y-2">
         <h2 className="text-xl font-bold">Sessions</h2>
         <SessionList sessions={race.sessions} />
