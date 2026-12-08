@@ -95,11 +95,19 @@ def session_factory(engine):
     return make_session_factory(engine)
 
 
+class EmptyOpenF1:
+    def meetings(self, year):
+        return []
+
+    def sessions(self, year):
+        return []
+
+
 def make_runner(session_factory, jolpica=None, executors=EXECUTORS):
     return SyncRunner(
         session_factory,
         jolpica=jolpica or FakeJolpica(),
-        openf1=object(),
+        openf1=EmptyOpenF1(),
         settings=make_settings(),
         clock=lambda: NOW,
         executors=executors,
