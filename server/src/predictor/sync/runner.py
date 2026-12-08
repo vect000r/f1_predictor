@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
-from predictor.db.models import Race, SessionResult, SyncRun, SyncTaskState
+from predictor.db.models import Race, Season, SessionResult, SyncRun, SyncTaskState
 from predictor.domain import SessionKind
 from predictor.settings import Settings
 from predictor.sources.jolpica import JolpicaClient
@@ -143,6 +143,15 @@ class SyncRunner:
             run.status = FAILED if report.tasks_failed else OK
             run.error_summary = failure_summary(report.failed_keys) if report.tasks_failed else None
             session.commit()
+
+    def stored_seasons(self) -> list[int]:
+        with self._session_factory() as session:
+            years = session.scalars(
+                select(Season.year)
+                .where(Season.year >= self._settings.min_season)
+                .order_by(Season.year)
+            )
+            return list(years)
 
     def run_cycle(self) -> CycleReport:
         run_id = self.start_run()
