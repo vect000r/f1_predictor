@@ -13,6 +13,7 @@ from predictor.api.schemas.predictions import (
 from predictor.db.models import Race
 from predictor.predictions import race as race_model
 from predictor.predictions.loaders import load_prior_positions_by_race, load_race_history
+from predictor.season import active_race_counts, latest_completed_race, next_race
 
 router = APIRouter(prefix="/predictions")
 
@@ -73,6 +74,28 @@ def predict_target(db: DbSession, settings: AppSettings, race: Race) -> RacePred
     )
 
 
+def no_races() -> RacePrediction:
+    return RacePrediction(
+        season=None,
+        round=None,
+        race_name=None,
+        state="unavailable",
+        unavailable_reason="no_races",
+        basis=None,
+        entries=[],
+        backtest=None,
+    )
+
+
+def default_target(db: DbSession, settings: AppSettings, season: int | None) -> Race | None:
+    if season is None:
+        season = max(active_race_counts(db, settings.min_season), default=None)
+        if season is None:
+            return None
+        return next_race(db, season) or latest_completed_race(db, settings.min_season)
+    return next_race(db, season) or latest_completed_race(db, settings.min_season, season)
+
+
 @router.get("/race", response_model=RacePrediction)
 def read_race_prediction(
     db: DbSession,
@@ -80,9 +103,14 @@ def read_race_prediction(
     season: OptionalSeason = None,
     round_number: OptionalRound = None,
 ) -> RacePrediction:
-    if season is None or round_number is None:
-        raise HTTPException(status_code=UNPROCESSABLE, detail="season and round are required")
-    race = find_race(db, season, round_number) if season >= settings.min_season else None
+    if season is None and round_number is not None:
+        raise HTTPException(status_code=UNPROCESSABLE, detail="round needs a season")
+    if round_number is None:
+        race = default_target(db, settings, season)
+        if race is None and season is None:
+            return no_races()
+    else:
+        race = find_race(db, season, round_number) if season >= settings.min_season else None
     if race is None:
         raise HTTPException(status_code=NOT_FOUND, detail="Not Found")
     return predict_target(db, settings, race)
