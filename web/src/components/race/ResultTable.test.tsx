@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ResultRow } from '../../api/types'
 import ResultTable from './ResultTable'
 
-function row(overrides: Partial<ResultRow> = {}): ResultRow {
+function row(overrides: Partial<Omit<ResultRow, 'constructor'>> = {}): ResultRow {
   return {
     position: 1,
     position_text: '1',

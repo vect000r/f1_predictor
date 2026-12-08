@@ -32,7 +32,7 @@ const DRIVER_ONE = { id: 'one', code: 'ONE', given_name: 'Ada', family_name: 'Al
 const DRIVER_TWO = { id: 'two', code: null, given_name: 'Bo', family_name: 'Beta' }
 const TEAM = { id: 'team_one', name: 'Team One' }
 
-function resultRow(overrides: Partial<ResultRow> = {}): ResultRow {
+function resultRow(overrides: Partial<Omit<ResultRow, 'constructor'>> = {}): ResultRow {
   return {
     position: 1,
     position_text: '1',
