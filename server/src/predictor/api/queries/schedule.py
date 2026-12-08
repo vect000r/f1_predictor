@@ -2,11 +2,11 @@ import datetime as dt
 from collections.abc import Sequence
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from predictor.api.schemas.common import CircuitRef, SessionRef
-from predictor.api.schemas.schedule import RaceSummary
-from predictor.db.models import Circuit, Race, RaceSession
+from predictor.api.schemas.schedule import QualifyingRow, RaceDetail, RaceResults, RaceSummary
+from predictor.db.models import Circuit, Race, RaceSession, SessionResult
 from predictor.domain import SessionKind
 from predictor.season import race_status
 
@@ -56,3 +56,40 @@ def season_schedule(db: Session, season: int, now: dt.datetime) -> list[RaceSumm
         for circuit in db.scalars(select(Circuit).where(Circuit.id.in_(circuit_ids)))
     }
     return [race_summary(race, circuits[race.circuit_id], now) for race in races]
+
+
+def position_sort_key(position: int | None) -> tuple[bool, int]:
+    return (position is None, position or 0)
+
+
+def session_results(race: Race, kind: SessionKind) -> list[SessionResult]:
+    return [
+        result for session in race.sessions if session.kind is kind for result in session.results
+    ]
+
+
+def qualifying_rows(race: Race) -> list[QualifyingRow]:
+    results = sorted(
+        session_results(race, SessionKind.QUALIFYING),
+        key=lambda result: (*position_sort_key(result.position), result.driver_id),
+    )
+    return [QualifyingRow.model_validate(result) for result in results]
+
+
+def race_detail(db: Session, season: int, round_number: int, now: dt.datetime) -> RaceDetail | None:
+    row = db.execute(
+        select(Race, Circuit)
+        .join(Circuit, Circuit.id == Race.circuit_id)
+        .where(Race.season == season, Race.round == round_number)
+        .options(
+            selectinload(Race.sessions)
+            .selectinload(RaceSession.results)
+            .options(joinedload(SessionResult.driver), joinedload(SessionResult.constructor))
+        )
+    ).one_or_none()
+    if row is None:
+        return None
+    race, circuit = row
+    summary = race_summary(race, circuit, now)
+    results = RaceResults(qualifying=qualifying_rows(race), sprint=[], race=[])
+    return RaceDetail(**dict(summary), season=season, results=results)
