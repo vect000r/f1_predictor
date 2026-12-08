@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type {
   ConstructorStandingsResponse,
   DriverStandingsResponse,
@@ -61,6 +61,10 @@ function renderPage(route: string, responses: Record<string, unknown>) {
     },
   )
 }
+
+vi.mock('../components/standings/PointsChart', () => ({
+  default: () => <div>Points chart</div>,
+}))
 
 const IN_SEASON = {
   '/api/status': status(),
@@ -141,5 +145,38 @@ describe('StandingsPage', () => {
     renderPage('/standings?season=2099', { '/api/status': status() })
 
     expect(await screen.findByText('Season not found.')).toBeVisible()
+  })
+
+  it('wraps each standings table in a horizontally scrollable element', async () => {
+    renderPage('/standings', IN_SEASON)
+    await screen.findByText('After round 4')
+
+    expect(screen.getByRole('table').closest('.overflow-x-auto')).not.toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Constructors' }))
+    await screen.findByRole('row', { name: /Team One/ })
+
+    expect(screen.getByRole('table').closest('.overflow-x-auto')).not.toBeNull()
+  })
+
+  it('shows the points chart in the drivers view only', async () => {
+    renderPage('/standings', IN_SEASON)
+
+    expect(await screen.findByText('Points chart')).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Constructors' }))
+
+    await screen.findByRole('row', { name: /Team One/ })
+    expect(screen.queryByText('Points chart')).not.toBeInTheDocument()
+  })
+
+  it('falls back to the status season for an oversized season in the URL', async () => {
+    renderPage('/standings?season=12345678901234567890', IN_SEASON)
+
+    expect(await screen.findByText('After round 4')).toBeVisible()
+    expect(fetch).not.toHaveBeenCalledWith(
+      expect.stringContaining('12345678901234567890'),
+      expect.anything(),
+    )
   })
 })

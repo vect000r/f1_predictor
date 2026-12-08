@@ -2,14 +2,15 @@ import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { useConstructorStandings, useDriverStandings, useStatus } from '../api/queries'
+import PointsChart from '../components/standings/PointsChart'
 import ConstructorStandingsTable from '../components/standings/ConstructorStandingsTable'
 import DriverStandingsTable from '../components/standings/DriverStandingsTable'
 import SeasonSelect from '../components/SeasonSelect'
 import Empty from '../components/states/Empty'
 import ErrorMessage from '../components/states/ErrorMessage'
 import Loading from '../components/states/Loading'
+import { parsePositiveIntParam } from '../lib/params'
 
-const POSITIVE_INTEGER = /^[1-9]\d*$/
 const NOT_FOUND_STATUS = 404
 const OFF_SEASON = 'off_season'
 const EMPTY_TEXT = 'Standings appear after the first race.'
@@ -17,10 +18,6 @@ const VIEWS = [
   { value: 'drivers', label: 'Drivers' },
   { value: 'constructors', label: 'Constructors' },
 ] as const
-
-function parseSeason(value: string | null): number | undefined {
-  return value !== null && POSITIVE_INTEGER.test(value) ? Number(value) : undefined
-}
 
 function Frame({ children }: { children: ReactNode }) {
   return (
@@ -34,7 +31,7 @@ function Frame({ children }: { children: ReactNode }) {
 export default function StandingsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const status = useStatus()
-  const seasonParam = parseSeason(searchParams.get('season'))
+  const seasonParam = parsePositiveIntParam(searchParams.get('season')) ?? undefined
   const season = seasonParam ?? status.data?.standings_season ?? undefined
   const view = searchParams.get('view') === 'constructors' ? 'constructors' : 'drivers'
   const drivers = useDriverStandings(view === 'drivers' ? season : undefined)
@@ -98,7 +95,10 @@ export default function StandingsPage() {
         <>
           <p className="font-bold">{isFinal ? 'Final standings' : `After round ${round}`}</p>
           {view === 'drivers' && drivers.data && (
-            <DriverStandingsTable standings={drivers.data.standings} />
+            <>
+              <DriverStandingsTable standings={drivers.data.standings} />
+              <PointsChart season={season} standings={drivers.data.standings} />
+            </>
           )}
           {view === 'constructors' && constructors.data && (
             <ConstructorStandingsTable standings={constructors.data.standings} />
