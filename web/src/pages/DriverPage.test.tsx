@@ -56,6 +56,27 @@ describe('DriverPage', () => {
     expect(screen.getByText('Championship: P2, 12.5 points, 1 win')).toBeVisible()
   })
 
+  it('shows the results table for the season on the page', async () => {
+    const results = [
+      {
+        round: 3,
+        race_name: 'Third Grand Prix',
+        qualifying_position: 2,
+        grid: 2,
+        position: 1,
+        position_text: '1',
+        points: 25,
+        sprint_points: null,
+      },
+    ]
+    renderDriverPage('/drivers/driver_one', { [DRIVER_URL]: driverDetail({ results }) })
+
+    expect(await screen.findByRole('link', { name: 'Third Grand Prix' })).toHaveAttribute(
+      'href',
+      '/races/2031/3',
+    )
+  })
+
   it('leaves out missing details and shows that there is no standing yet', async () => {
     const detail = driverDetail({
       driver: { id: 'driver_one', code: null, given_name: 'Given', family_name: 'Family' },
