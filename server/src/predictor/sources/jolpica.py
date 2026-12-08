@@ -341,6 +341,9 @@ class JolpicaClient:
         self._api = api
         self._page_size = page_size
 
+    def close(self) -> None:
+        self._api.close()
+
     def current_schedule(self) -> list[JolpicaRace]:
         return self._schedule("current")
 
