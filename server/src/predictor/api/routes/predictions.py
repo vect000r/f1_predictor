@@ -2,18 +2,31 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 
-from predictor.api.deps import AppSettings, DbSession, RoundQuery, YearQuery
+from predictor.api.deps import AppSettings, DbSession, Now, RoundQuery, YearQuery
 from predictor.api.queries.predictions import constructors_by_driver, drivers_by_id, find_race
 from predictor.api.schemas.common import ConstructorRef, DriverRef
 from predictor.api.schemas.predictions import (
+    ChampionshipBacktestOut,
+    ChampionshipEntry,
+    ChampionshipPrediction,
     RaceBacktestOut,
     RacePrediction,
     RacePredictionEntry,
 )
-from predictor.db.models import Race
+from predictor.db.models import Race, Season
+from predictor.predictions import championship as championship_model
 from predictor.predictions import race as race_model
-from predictor.predictions.loaders import load_prior_positions_by_race, load_race_history
-from predictor.season import active_race_counts, latest_completed_race, next_race
+from predictor.predictions.loaders import (
+    load_prior_positions_by_race,
+    load_race_history,
+    load_seasons,
+)
+from predictor.season import (
+    active_race_counts,
+    latest_completed_race,
+    next_race,
+    resolve_status,
+)
 
 router = APIRouter(prefix="/predictions")
 
@@ -114,3 +127,66 @@ def read_race_prediction(
     if race is None:
         raise HTTPException(status_code=NOT_FOUND, detail="Not Found")
     return predict_target(db, settings, race)
+
+
+def unavailable_championship(season: int | None, reason: str) -> ChampionshipPrediction:
+    return ChampionshipPrediction(
+        season=season,
+        state="unavailable",
+        unavailable_reason=reason,
+        after_round=None,
+        remaining_races=0,
+        remaining_sprints=0,
+        entries=[],
+        backtest=None,
+    )
+
+
+def contiguous_round(data: championship_model.SeasonData) -> int:
+    after_round = 0
+    for info in sorted(data.rounds, key=lambda item: item.round):
+        if info.cancelled:
+            continue
+        if not info.completed:
+            break
+        after_round = info.round
+    return after_round
+
+
+@router.get("/championship", response_model=ChampionshipPrediction)
+def read_championship_prediction(
+    db: DbSession, settings: AppSettings, now: Now, season: OptionalSeason = None
+) -> ChampionshipPrediction:
+    if season is None:
+        season = resolve_status(db, now, settings.min_season).standings_season
+        if season is None:
+            return unavailable_championship(None, "no_data")
+    elif season < settings.min_season or db.get(Season, season) is None:
+        raise HTTPException(status_code=NOT_FOUND, detail="Not Found")
+    all_seasons = load_seasons(db, settings.min_season)
+    data = all_seasons.get(season)
+    after_round = contiguous_round(data) if data else 0
+    if data is None or after_round == 0:
+        return unavailable_championship(season, "no_completed_rounds")
+    projection = championship_model.project(data, after_round)
+    drivers = drivers_by_id(db, [entry.driver_id for entry in projection.entries])
+    backtest = championship_model.backtest(list(all_seasons.values()))
+    return ChampionshipPrediction(
+        season=season,
+        state="final" if championship_model.is_complete(data) else "projected",
+        unavailable_reason=None,
+        after_round=projection.after_round,
+        remaining_races=projection.remaining_races,
+        remaining_sprints=projection.remaining_sprints,
+        entries=[
+            ChampionshipEntry(
+                projected_position=entry.projected_position,
+                driver=DriverRef.model_validate(drivers[entry.driver_id]),
+                current_points=entry.current_points,
+                projected_points=entry.projected_points,
+                points_per_race=entry.points_per_race,
+            )
+            for entry in projection.entries
+        ],
+        backtest=ChampionshipBacktestOut.model_validate(backtest) if backtest else None,
+    )

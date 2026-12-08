@@ -28,3 +28,29 @@ class RacePrediction(ApiModel):
     basis: Basis | None
     entries: list[RacePredictionEntry]
     backtest: RaceBacktestOut | None
+
+
+class ChampionshipBacktestOut(ApiModel):
+    checkpoints: int
+    mean_abs_points_error: float
+    mean_abs_position_error: float
+    champion_hit_rate: float
+
+
+class ChampionshipEntry(ApiModel):
+    projected_position: int
+    driver: DriverRef
+    current_points: float
+    projected_points: float
+    points_per_race: float
+
+
+class ChampionshipPrediction(ApiModel):
+    season: int | None
+    state: Literal["projected", "final", "unavailable"]
+    unavailable_reason: Literal["no_completed_rounds", "no_data"] | None
+    after_round: int | None
+    remaining_races: int
+    remaining_sprints: int
+    entries: list[ChampionshipEntry]
+    backtest: ChampionshipBacktestOut | None

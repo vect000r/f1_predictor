@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from predictor.db.models import DriverStanding, Race, RaceSession, SessionResult
 from predictor.domain import SessionKind
+from predictor.predictions.championship import DriverPoints, RoundInfo, SeasonData
 from predictor.predictions.race import RaceRecord
 
 RoundKey = tuple[int, int]
@@ -88,4 +89,78 @@ def load_prior_positions_by_race(
     return {
         (race.season, race.round): positions_before(standings, (race.season, race.round))
         for race in history
+    }
+
+
+def points_tables(
+    db: Session, min_season: int
+) -> tuple[dict[RoundKey, set[SessionKind]], dict[SessionKind, dict[RoundKey, dict[str, float]]]]:
+    rows = db.execute(
+        select(
+            Race.season, Race.round, RaceSession.kind, SessionResult.driver_id, SessionResult.points
+        )
+        .join(RaceSession, RaceSession.race_id == Race.id)
+        .join(SessionResult, SessionResult.session_id == RaceSession.id)
+        .where(
+            Race.season >= min_season, RaceSession.kind.in_((SessionKind.RACE, SessionKind.SPRINT))
+        )
+    ).all()
+    played: dict[RoundKey, set[SessionKind]] = defaultdict(set)
+    points: dict[SessionKind, dict[RoundKey, dict[str, float]]] = {
+        SessionKind.RACE: defaultdict(dict),
+        SessionKind.SPRINT: defaultdict(dict),
+    }
+    for season, round_number, kind, driver_id, value in rows:
+        played[(season, round_number)].add(kind)
+        points[kind][(season, round_number)][driver_id] = value
+    return played, points
+
+
+def by_round(table: Mapping[RoundKey, Mapping[str, float]], season: int) -> DriverPoints:
+    return {
+        round_number: dict(values)
+        for (year, round_number), values in table.items()
+        if year == season
+    }
+
+
+def load_seasons(db: Session, min_season: int) -> dict[int, SeasonData]:
+    races = db.execute(
+        select(Race.season, Race.round, Race.cancelled, RaceSession.kind)
+        .outerjoin(RaceSession, RaceSession.race_id == Race.id)
+        .where(Race.season >= min_season)
+        .order_by(Race.season, Race.round)
+    ).all()
+    standings_rows = db.execute(
+        select(
+            DriverStanding.season,
+            DriverStanding.round,
+            DriverStanding.driver_id,
+            DriverStanding.points,
+        ).where(DriverStanding.season >= min_season)
+    ).all()
+    played, points = points_tables(db, min_season)
+    standings: dict[RoundKey, dict[str, float]] = defaultdict(dict)
+    for season, round_number, driver_id, value in standings_rows:
+        standings[(season, round_number)][driver_id] = value
+    flags: dict[RoundKey, bool] = {}
+    sprints: dict[RoundKey, bool] = defaultdict(bool)
+    for season, round_number, cancelled, kind in races:
+        flags[(season, round_number)] = cancelled
+        sprints[(season, round_number)] |= kind is SessionKind.SPRINT
+    rounds: dict[int, list[RoundInfo]] = defaultdict(list)
+    for (season, round_number), cancelled in flags.items():
+        completed = SessionKind.RACE in played.get((season, round_number), ())
+        rounds[season].append(
+            RoundInfo(round_number, sprints[(season, round_number)], completed, cancelled)
+        )
+    return {
+        season: SeasonData(
+            season,
+            tuple(infos),
+            by_round(points[SessionKind.RACE], season),
+            by_round(points[SessionKind.SPRINT], season),
+            by_round(standings, season),
+        )
+        for season, infos in rounds.items()
     }
