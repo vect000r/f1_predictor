@@ -68,7 +68,7 @@ export default function ResultTable({ rows, label }: ResultTableProps) {
                 {row.source === OPENF1_SOURCE && (
                   <span
                     title={PROVISIONAL_TITLE}
-                    className="ml-2 rounded bg-caramel px-2 py-0.5 text-sm text-jet"
+                    className="ml-2 border border-caramel px-1 text-xs font-bold text-jet"
                   >
                     Provisional
                   </span>
