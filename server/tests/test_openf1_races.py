@@ -1,8 +1,10 @@
 import datetime as dt
 
+import pytest
+
 from factories import make_circuit, make_race
 from predictor.domain import SessionKind
-from predictor.ingest.openf1_races import find_openf1_session, match_race
+from predictor.ingest.openf1_races import canonical_country, find_openf1_session, match_race
 from predictor.sources.openf1 import OpenF1Session
 
 SEASON = 2030
@@ -102,3 +104,36 @@ def test_no_match_for_another_country_a_distant_date_another_season_or_no_sessio
     assert match_race(db, SEASON + 1, MEETING, qualifying) is None
     assert match_race(db, SEASON, MEETING, []) is None
     assert match_race(db, SEASON, MEETING + 1, qualifying) is None
+
+
+@pytest.mark.parametrize(
+    ("variants", "expected"),
+    [
+        (("USA", "usa ", "United States"), "united states"),
+        (("UK", " uk", "United Kingdom"), "united kingdom"),
+        (("UAE", "uae", "United Arab Emirates"), "united arab emirates"),
+    ],
+)
+def test_canonical_country_maps_aliases_to_one_value(variants, expected):
+    assert {canonical_country(variant) for variant in variants} == {expected}
+
+
+def test_an_unknown_country_passes_through_casefolded():
+    assert canonical_country(" Testland ") == "testland"
+
+
+@pytest.mark.parametrize(
+    ("stored", "openf1"),
+    [
+        ("USA", "United States"),
+        ("UK", "United Kingdom"),
+        ("UAE", "United Arab Emirates"),
+    ],
+)
+def test_the_country_fallback_matches_jolpica_aliases(db, stored, openf1):
+    race = make_country_race(db, 1, RACE_START, country=stored)
+    qualifying_only = [
+        make_session(SessionKind.QUALIFYING, RACE_START - dt.timedelta(days=2), country=openf1)
+    ]
+
+    assert match_race(db, SEASON, MEETING, qualifying_only) is race
