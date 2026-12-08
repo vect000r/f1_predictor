@@ -8,19 +8,13 @@ import Empty from '../components/states/Empty'
 import ErrorMessage from '../components/states/ErrorMessage'
 import Loading from '../components/states/Loading'
 import { formatDate, formatDateTime } from '../lib/format'
+import { parsePositiveIntParam } from '../lib/params'
 
 const SEASON_PARAM = 'season'
 const NOT_FOUND_STATUS = 404
-const DIGITS = /^\d+$/
 const LINK_CLASS = 'underline hover:text-pennred'
 const HEADER_CELL_CLASS = 'p-2 font-bold'
 const CELL_CLASS = 'p-2 align-top'
-
-function parseSeason(value: string | null): number | undefined {
-  if (value === null || !DIGITS.test(value)) return undefined
-  const year = Number(value)
-  return year > 0 ? year : undefined
-}
 
 function raceDateLabel(race: RaceSummary): string {
   const raceSession = race.sessions.find((session) => session.kind === 'race')
@@ -110,7 +104,7 @@ function SeasonSchedule({ season }: SeasonScheduleProps) {
 export default function SchedulePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const status = useStatus()
-  const urlSeason = parseSeason(searchParams.get(SEASON_PARAM))
+  const urlSeason = parsePositiveIntParam(searchParams.get(SEASON_PARAM)) ?? undefined
   const season = urlSeason ?? status.data?.season ?? undefined
   const waitingForStatus = urlSeason === undefined && status.isPending
 

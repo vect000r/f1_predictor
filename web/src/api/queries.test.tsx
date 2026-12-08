@@ -49,6 +49,7 @@ const finalFailures: [string, () => Promise<Response>][] = [
 const invalidParams: [string, () => { fetchStatus: string }][] = [
   ['a NaN year', () => useSchedule(Number.NaN)],
   ['a fractional year', () => useSchedule(2031.5)],
+  ['an oversized year', () => useSchedule(Number('12345678901234567890'))],
   ['a zero round', () => useRace(2031, 0)],
   ['a NaN round', () => useRace(2031, Number.NaN)],
   ['a NaN standings round', () => useDriverStandings(2031, Number.NaN)],

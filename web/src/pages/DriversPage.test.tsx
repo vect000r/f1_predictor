@@ -9,6 +9,7 @@ import DriversPage from './DriversPage'
 const STANDINGS_SEASON = 2031
 const CURRENT_SEASON = 2032
 const URL_SEASON = 2033
+const OVERSIZED_SEASON = '12345678901234567890'
 const TEAM_A = { id: 'team_a', name: 'Team A' }
 const TEAM_B = { id: 'team_b', name: 'Team B' }
 
@@ -55,7 +56,7 @@ const SEASONS = {
   })),
 }
 
-function driversPath(year: number) {
+function driversPath(year: number | string) {
   return `/api/seasons/${year}/drivers`
 }
 
@@ -119,12 +120,14 @@ describe('DriversPage', () => {
     ['uses the standings season first', '/drivers', STANDINGS_SEASON],
     ['prefers the season in the URL', `/drivers?season=${URL_SEASON}`, URL_SEASON],
     ['ignores an invalid season in the URL', '/drivers?season=abc', STANDINGS_SEASON],
+    ['ignores an oversized season in the URL', `/drivers?season=${OVERSIZED_SEASON}`, STANDINGS_SEASON],
   ])('%s', async (_title, route, season) => {
     renderDrivers(route)
 
     await cardFor('Ann One')
 
     expect(fetch).toHaveBeenCalledWith(driversPath(season), expect.anything())
+    expect(fetch).not.toHaveBeenCalledWith(driversPath(OVERSIZED_SEASON), expect.anything())
     expect(screen.getByRole('combobox', { name: 'Season' })).toHaveValue(String(season))
   })
 

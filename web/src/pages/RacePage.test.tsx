@@ -1,7 +1,7 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router'
-import type { RaceDetail } from '../api/types'
+import type { QualifyingRow, RaceDetail, ResultRow } from '../api/types'
 import { formatDateTime } from '../lib/format'
 import { renderWithProviders } from '../test/render'
 import RacePage from './RacePage'
@@ -26,6 +26,36 @@ function raceDetail(overrides: Partial<RaceDetail> = {}): RaceDetail {
     results: { qualifying: [], sprint: [], race: [] },
     ...overrides,
   }
+}
+
+const DRIVER_ONE = { id: 'one', code: 'ONE', given_name: 'Ada', family_name: 'Alpha' }
+const DRIVER_TWO = { id: 'two', code: null, given_name: 'Bo', family_name: 'Beta' }
+const TEAM = { id: 'team_one', name: 'Team One' }
+
+function resultRow(overrides: Partial<Omit<ResultRow, 'constructor'>> = {}): ResultRow {
+  return {
+    position: 1,
+    position_text: '1',
+    driver: DRIVER_ONE,
+    constructor: TEAM,
+    car_number: 7,
+    grid: 3,
+    points: 25,
+    status: 'Finished',
+    laps: 50,
+    source: 'jolpica',
+    ...overrides,
+  }
+}
+
+const QUALIFYING_ROW: QualifyingRow = {
+  position: 1,
+  driver: DRIVER_ONE,
+  constructor: TEAM,
+  car_number: 7,
+  q1: '1:20.100',
+  q2: '1:19.500',
+  q3: '1:19.000',
 }
 
 function renderRacePage(route: string, responses: Record<string, unknown> = {}) {
@@ -88,7 +118,14 @@ describe('RacePage', () => {
     )
   })
 
-  it.each(['/races/2031/abc', '/races/abc/4', '/races/2031/0', '/races/2031/4.5'])(
+  it.each([
+    '/races/2031/abc',
+    '/races/abc/4',
+    '/races/2031/0',
+    '/races/2031/4.5',
+    '/races/2031/12345678901234567890',
+    '/races/12345678901234567890/4',
+  ])(
     'shows the not-found message without a request for %s',
     (route) => {
       renderRacePage(route, { [RACE_URL]: raceDetail() })
@@ -102,5 +139,101 @@ describe('RacePage', () => {
     renderRacePage('/races/2031/4', { [RACE_URL]: { status: 422, body: { detail: [] } } })
 
     expect(await screen.findByRole('alert')).toBeVisible()
+  })
+
+  it('shows the race, sprint and qualifying sections in that order', async () => {
+    const results = {
+      qualifying: [QUALIFYING_ROW],
+      sprint: [resultRow()],
+      race: [resultRow()],
+    }
+    renderRacePage('/races/2031/4', { [RACE_URL]: raceDetail({ has_sprint: true, results }) })
+
+    await screen.findByRole('heading', { name: 'Race' })
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+
+    expect(headings).toEqual(['Race', 'Sprint', 'Qualifying', 'Sessions'])
+  })
+
+  it('leaves out the sprint section for a race without a sprint', async () => {
+    renderRacePage('/races/2031/4', { [RACE_URL]: raceDetail() })
+
+    await screen.findByRole('heading', { name: 'Race' })
+
+    expect(screen.queryByRole('heading', { name: 'Sprint' })).not.toBeInTheDocument()
+  })
+
+  it('shows the empty state in each section without results', async () => {
+    renderRacePage('/races/2031/4', { [RACE_URL]: raceDetail({ has_sprint: true }) })
+
+    expect(await screen.findAllByText('No results yet')).toHaveLength(3)
+  })
+
+  it('shows DNF, gained positions and the provisional badge in the race table', async () => {
+    const race = [
+      resultRow({ source: 'openf1' }),
+      resultRow({ position: null, position_text: 'R', driver: DRIVER_TWO, grid: 1 }),
+    ]
+    const results = { qualifying: [], sprint: [], race }
+    renderRacePage('/races/2031/4', { [RACE_URL]: raceDetail({ results }) })
+
+    const table = await screen.findByRole('table', { name: 'Race' })
+    const rows = within(table).getAllByRole('row')
+
+    expect(within(rows[1]).getByText('+2')).toBeVisible()
+    expect(within(rows[1]).getByText('Provisional')).toBeVisible()
+    expect(within(rows[2]).getByText('DNF')).toBeVisible()
+    expect(within(rows[2]).queryByText('Provisional')).not.toBeInTheDocument()
+  })
+
+  it('shows the qualifying times', async () => {
+    const results = { qualifying: [QUALIFYING_ROW], sprint: [], race: [] }
+    renderRacePage('/races/2031/4', { [RACE_URL]: raceDetail({ results }) })
+
+    const table = await screen.findByRole('table', { name: 'Qualifying' })
+
+    expect(within(table).getByText('1:19.000')).toBeVisible()
+  })
+
+  it('shows the prediction comparison for the race', async () => {
+    const prediction = {
+      season: 2031,
+      round: 4,
+      race_name: 'Test Grand Prix',
+      state: 'completed',
+      unavailable_reason: null,
+      basis: 'qualifying',
+      entries: [
+        { predicted_position: 1, driver: DRIVER_ONE, constructor: TEAM, actual_position: 2 },
+      ],
+      backtest: null,
+    }
+    renderRacePage('/races/2031/4', {
+      [RACE_URL]: raceDetail(),
+      '/api/predictions/race?season=2031&round=4': prediction,
+    })
+
+    expect(await screen.findByRole('heading', { name: 'Prediction vs actual' })).toBeVisible()
+    expect(screen.getByText('Average error: 1.0 positions')).toBeVisible()
+  })
+
+  it('leaves out the prediction when it is unavailable', async () => {
+    renderRacePage('/races/2031/4', {
+      [RACE_URL]: raceDetail(),
+      '/api/predictions/race?season=2031&round=4': {
+        season: null,
+        round: null,
+        race_name: null,
+        state: 'unavailable',
+        unavailable_reason: 'insufficient_data',
+        basis: null,
+        entries: [],
+        backtest: null,
+      },
+    })
+
+    await screen.findByRole('heading', { name: 'Sessions' })
+
+    expect(screen.queryByRole('heading', { name: /Prediction/ })).not.toBeInTheDocument()
   })
 })

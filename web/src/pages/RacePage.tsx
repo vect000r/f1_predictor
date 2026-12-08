@@ -1,18 +1,20 @@
+import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { useRace } from '../api/queries'
 import type { CircuitRef } from '../api/types'
 import RaceStatusBadge from '../components/RaceStatusBadge'
+import PredictionVsActual from '../components/race/PredictionVsActual'
+import QualifyingTable from '../components/race/QualifyingTable'
+import ResultTable from '../components/race/ResultTable'
 import SessionList from '../components/race/SessionList'
+import Empty from '../components/states/Empty'
 import ErrorMessage from '../components/states/ErrorMessage'
 import Loading from '../components/states/Loading'
+import { parsePositiveIntParam } from '../lib/params'
 
-const POSITIVE_INTEGER = /^[1-9]\d*$/
 const NOT_FOUND_STATUS = 404
-
-function parsePositiveInteger(value: string | undefined): number | undefined {
-  return value !== undefined && POSITIVE_INTEGER.test(value) ? Number(value) : undefined
-}
+const NO_RESULTS_MESSAGE = 'No results yet'
 
 function describeCircuit({ name, locality, country }: CircuitRef): string {
   return [name, locality, country].filter(Boolean).join(', ')
@@ -29,10 +31,25 @@ function RaceNotFound() {
   )
 }
 
+interface ResultSectionProps {
+  title: string
+  isEmpty: boolean
+  children: ReactNode
+}
+
+function ResultSection({ title, isEmpty, children }: ResultSectionProps) {
+  return (
+    <section className="space-y-2">
+      <h2 className="text-xl font-bold">{title}</h2>
+      {isEmpty ? <Empty message={NO_RESULTS_MESSAGE} /> : children}
+    </section>
+  )
+}
+
 export default function RacePage() {
   const params = useParams()
-  const season = parsePositiveInteger(params.season)
-  const round = parsePositiveInteger(params.round)
+  const season = parsePositiveIntParam(params.season) ?? undefined
+  const round = parsePositiveIntParam(params.round) ?? undefined
   const { data: race, error, isPending } = useRace(season, round)
 
   if (season === undefined || round === undefined) return <RaceNotFound />
@@ -48,6 +65,18 @@ export default function RacePage() {
         <p>{describeCircuit(race.circuit)}</p>
         <RaceStatusBadge status={race.status} />
       </header>
+      <ResultSection title="Race" isEmpty={race.results.race.length === 0}>
+        <ResultTable label="Race" rows={race.results.race} />
+      </ResultSection>
+      {race.has_sprint && (
+        <ResultSection title="Sprint" isEmpty={race.results.sprint.length === 0}>
+          <ResultTable label="Sprint" rows={race.results.sprint} />
+        </ResultSection>
+      )}
+      <ResultSection title="Qualifying" isEmpty={race.results.qualifying.length === 0}>
+        <QualifyingTable rows={race.results.qualifying} />
+      </ResultSection>
+      <PredictionVsActual season={season} round={round} />
       <section className="space-y-2">
         <h2 className="text-xl font-bold">Sessions</h2>
         <SessionList sessions={race.sessions} />

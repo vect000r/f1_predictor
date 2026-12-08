@@ -9,6 +9,7 @@ import SchedulePage from './SchedulePage'
 
 const SEASON = 2031
 const OTHER_SEASON = 2032
+const OVERSIZED_SEASON = '12345678901234567890'
 const TIMED_RACE_START = '2031-03-09T14:00:00Z'
 const STATUS = {
   phase: 'in_season',
@@ -190,6 +191,16 @@ describe('SchedulePage', () => {
     renderSchedule('/schedule?season=abc')
 
     expect(await screen.findByRole('link', { name: 'Round 1 Grand Prix' })).toBeInTheDocument()
+  })
+
+  it('ignores an oversized season in the URL and never requests it', async () => {
+    renderSchedule(`/schedule?season=${OVERSIZED_SEASON}`)
+
+    expect(await screen.findByRole('link', { name: 'Round 1 Grand Prix' })).toBeInTheDocument()
+    expect(fetch).not.toHaveBeenCalledWith(
+      expect.stringContaining(OVERSIZED_SEASON),
+      expect.anything(),
+    )
   })
 
   it('changing the season updates the URL and fetches that season', async () => {
