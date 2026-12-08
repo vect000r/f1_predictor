@@ -1,12 +1,7 @@
-import type { SessionKind, SessionRef } from '../../api/types'
+import type { SessionRef } from '../../api/types'
 import { formatDateTime } from '../../lib/format'
+import { SESSION_LABELS } from '../../lib/sessions'
 
-const SESSION_LABELS: Record<SessionKind, string> = {
-  qualifying: 'Qualifying',
-  sprint_qualifying: 'Sprint qualifying',
-  sprint: 'Sprint',
-  race: 'Race',
-}
 const UNSCHEDULED_TEXT = 'Time to be confirmed'
 
 interface SessionListProps {

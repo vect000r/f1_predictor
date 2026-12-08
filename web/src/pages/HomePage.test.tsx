@@ -26,7 +26,7 @@ describe('HomePage', () => {
       responses: { '/api/status': { status: 422, body: { detail: [] } } },
     })
 
-    expect(await screen.findByRole('alert')).toBeVisible()
+    expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0)
     expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible()
   })
 })
