@@ -14,19 +14,53 @@ const PREDICTION = {
   backtest: null,
 }
 
+const CHAMPIONSHIP = {
+  season: 2031,
+  state: 'unavailable',
+  unavailable_reason: 'no_data',
+  after_round: null,
+  remaining_races: 0,
+  remaining_sprints: 0,
+  entries: [],
+  backtest: null,
+}
+
 describe('PredictionsPage', () => {
   it('shows the heading and the race prediction panel', async () => {
     renderWithProviders(<PredictionsPage />, {
-      responses: { '/api/predictions/race': PREDICTION },
+      responses: {
+        '/api/predictions/race': PREDICTION,
+        '/api/predictions/championship': CHAMPIONSHIP,
+      },
     })
 
     expect(screen.getByRole('heading', { level: 1, name: 'Predictions' })).toBeVisible()
     expect(await screen.findByRole('region', { name: 'Race prediction' })).toBeVisible()
+    expect(await screen.findByRole('region', { name: 'Championship prediction' })).toBeVisible()
+  })
+
+  it('explains how it works and its limits for each point', () => {
+    renderWithProviders(<PredictionsPage />, {})
+
+    const section = screen.getByRole('region', {
+      name: 'How it works and limits',
+    })
+    expect(section).toHaveTextContent('simple baselines')
+    expect(section).toHaveTextContent('current regulation era')
+    expect(section).toHaveTextContent('no confidence score')
+    expect(section).toHaveTextContent('Race check: past races are predicted again')
+    expect(section).toHaveTextContent('only complete seasons are used')
+    expect(section).toHaveTextContent('so it already knows about races that were cancelled later')
+    expect(section).toHaveTextContent('ordered by driver ID, not by the official countback')
+    expect(section.textContent).not.toMatch(/\b(19|20)\d{2}\b/)
   })
 
   it('keeps the page when the prediction fails to load', async () => {
     renderWithProviders(<PredictionsPage />, {
-      responses: { '/api/predictions/race': { status: 422, body: { detail: [] } } },
+      responses: {
+        '/api/predictions/race': { status: 422, body: { detail: [] } },
+        '/api/predictions/championship': CHAMPIONSHIP,
+      },
     })
 
     expect(await screen.findByRole('alert')).toBeVisible()
