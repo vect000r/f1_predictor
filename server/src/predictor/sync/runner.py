@@ -1,16 +1,18 @@
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload, sessionmaker
 
-from predictor.db.models import SyncRun, SyncTaskState
+from predictor.db.models import Race, SessionResult, SyncRun, SyncTaskState
+from predictor.domain import SessionKind
 from predictor.settings import Settings
 from predictor.sources.jolpica import JolpicaClient
 from predictor.sources.openf1 import OpenF1Client
 from predictor.sync.executors import EXECUTORS, ExecutionContext, Executor
-from predictor.sync.plan import SyncTask, TaskKind
+from predictor.sync.plan import RaceView, SessionView, SyncTask, TaskKind, TaskState, plan_tasks
 from predictor.sync.policy import SyncPolicy
 
 logger = logging.getLogger(__name__)
@@ -19,6 +21,7 @@ SUMMARY_LIMIT = 500
 RUNNING = "running"
 OK = "ok"
 FAILED = "failed"
+MAX_PLANNING_PASSES = 3
 
 
 def utc_now() -> datetime:
@@ -31,6 +34,56 @@ class CycleReport:
     tasks_failed: int = 0
     changed: int = 0
     failed_keys: tuple[str, ...] = ()
+
+
+class SyncRunNotFoundError(LookupError):
+    pass
+
+
+def durations_from_settings(settings: Settings) -> dict[SessionKind, timedelta]:
+    return {
+        SessionKind.QUALIFYING: timedelta(minutes=settings.qualifying_duration_minutes),
+        SessionKind.SPRINT: timedelta(minutes=settings.sprint_duration_minutes),
+        SessionKind.RACE: timedelta(minutes=settings.race_duration_minutes),
+    }
+
+
+def load_race_views(session: Session, min_season: int) -> list[RaceView]:
+    with_results = set(session.scalars(select(SessionResult.session_id).distinct()))
+    races = session.scalars(
+        select(Race)
+        .where(Race.season >= min_season)
+        .options(selectinload(Race.sessions))
+        .order_by(Race.season, Race.round)
+    )
+    return [
+        RaceView(
+            race.season,
+            race.round,
+            race.cancelled,
+            tuple(
+                SessionView(item.kind, item.starts_at, item.id in with_results)
+                for item in race.sessions
+            ),
+        )
+        for race in races
+    ]
+
+
+def load_task_states(session: Session) -> dict[str, TaskState]:
+    return {
+        state.key: TaskState(state.last_attempt_at, state.last_success_at)
+        for state in session.scalars(select(SyncTaskState))
+    }
+
+
+def merge_reports(first: CycleReport, second: CycleReport) -> CycleReport:
+    return CycleReport(
+        tasks_run=first.tasks_run + second.tasks_run,
+        tasks_failed=first.tasks_failed + second.tasks_failed,
+        changed=first.changed + second.changed,
+        failed_keys=(*first.failed_keys, *second.failed_keys),
+    )
 
 
 def record_attempt(session: Session, key: str, now: datetime, succeeded: bool) -> None:
@@ -82,12 +135,40 @@ class SyncRunner:
     def finish_run(self, run_id: int, report: CycleReport) -> None:
         with self._session_factory() as session:
             run = session.get(SyncRun, run_id)
+            if run is None:
+                raise SyncRunNotFoundError(f"sync run {run_id} not found")
             run.finished_at = self._clock()
             run.tasks_run = report.tasks_run
             run.tasks_failed = report.tasks_failed
             run.status = FAILED if report.tasks_failed else OK
             run.error_summary = failure_summary(report.failed_keys) if report.tasks_failed else None
             session.commit()
+
+    def run_cycle(self) -> CycleReport:
+        run_id = self.start_run()
+        report = CycleReport()
+        planned_keys: set[str] = set()
+        for _ in range(MAX_PLANNING_PASSES):
+            tasks = [task for task in self._plan() if task.key not in planned_keys]
+            if not tasks:
+                break
+            planned_keys.update(task.key for task in tasks)
+            report = merge_reports(report, self.run_tasks(tasks))
+        self.finish_run(run_id, report)
+        return report
+
+    def _plan(self) -> list[SyncTask]:
+        with self._session_factory() as session:
+            races = load_race_views(session, self._settings.min_season)
+            states = load_task_states(session)
+        return plan_tasks(
+            self._clock(),
+            races,
+            states,
+            self._settings.min_season,
+            durations_from_settings(self._settings),
+            self._policy,
+        )
 
     def run_tasks(self, tasks: Sequence[SyncTask]) -> CycleReport:
         report = CycleReport()
