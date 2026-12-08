@@ -7,6 +7,7 @@ from predictor.api.schemas.common import (
     DriverRef,
     SessionRef,
 )
+from predictor.domain import DataSource
 from predictor.season import RaceStatus
 
 
@@ -35,10 +36,23 @@ class QualifyingRow(ApiModel):
     q3: str | None
 
 
+class ResultRow(ApiModel):
+    position: int | None
+    position_text: str
+    driver: DriverRef
+    constructor: ConstructorRef
+    car_number: int | None
+    grid: int | None
+    points: float
+    status: str | None
+    laps: int | None
+    source: DataSource
+
+
 class RaceResults(ApiModel):
     qualifying: list[QualifyingRow]
-    sprint: list[None]
-    race: list[None]
+    sprint: list[ResultRow]
+    race: list[ResultRow]
 
 
 class RaceDetail(RaceSummary):

@@ -5,7 +5,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from predictor.api.schemas.common import CircuitRef, SessionRef
-from predictor.api.schemas.schedule import QualifyingRow, RaceDetail, RaceResults, RaceSummary
+from predictor.api.schemas.schedule import (
+    QualifyingRow,
+    RaceDetail,
+    RaceResults,
+    RaceSummary,
+    ResultRow,
+)
 from predictor.db.models import Circuit, Race, RaceSession, SessionResult
 from predictor.domain import SessionKind
 from predictor.season import race_status
@@ -76,6 +82,18 @@ def qualifying_rows(race: Race) -> list[QualifyingRow]:
     return [QualifyingRow.model_validate(result) for result in results]
 
 
+def result_rows(race: Race, kind: SessionKind) -> list[ResultRow]:
+    results = sorted(
+        session_results(race, kind),
+        key=lambda result: (
+            *position_sort_key(result.position),
+            result.position_text,
+            result.driver_id,
+        ),
+    )
+    return [ResultRow.model_validate(result) for result in results]
+
+
 def race_detail(db: Session, season: int, round_number: int, now: dt.datetime) -> RaceDetail | None:
     row = db.execute(
         select(Race, Circuit)
@@ -91,5 +109,9 @@ def race_detail(db: Session, season: int, round_number: int, now: dt.datetime) -
         return None
     race, circuit = row
     summary = race_summary(race, circuit, now)
-    results = RaceResults(qualifying=qualifying_rows(race), sprint=[], race=[])
+    results = RaceResults(
+        qualifying=qualifying_rows(race),
+        sprint=result_rows(race, SessionKind.SPRINT),
+        race=result_rows(race, SessionKind.RACE),
+    )
     return RaceDetail(**dict(summary), season=season, results=results)
