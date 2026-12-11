@@ -26,6 +26,16 @@ describe('ChartTooltip', () => {
     expect(screen.queryByText(/more$/)).not.toBeInTheDocument()
   })
 
+  it('lets long names shrink to fit narrow screens', () => {
+    render(<ChartTooltip active values={VALUES} round={1} names={NAMES} />)
+
+    expect(screen.getByRole('list')).toHaveClass('auto-cols-[minmax(0,1fr)]')
+    for (const row of screen.getAllByRole('listitem')) {
+      expect(row).toHaveClass('min-w-0')
+      expect(row.firstElementChild).toHaveClass('min-w-0', 'truncate')
+    }
+  })
+
   it('renders nothing while inactive', () => {
     const { container } = render(<ChartTooltip values={VALUES} round={1} names={NAMES} />)
 

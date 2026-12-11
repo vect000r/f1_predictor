@@ -21,12 +21,12 @@ export default function ChartTooltip({ active, values, round, raceName, names }:
         {raceName && ` · ${raceName}`}
       </p>
       <ol
-        className="grid grid-flow-col gap-x-5"
+        className="grid auto-cols-[minmax(0,1fr)] grid-flow-col gap-x-5"
         style={{ gridTemplateRows: `repeat(${Math.ceil(shown.length / 2)}, auto)` }}
       >
         {shown.map(({ id, points }) => (
-          <li key={id} className="flex justify-between gap-2">
-            <span className="truncate">{names[id]}</span>
+          <li key={id} className="flex min-w-0 justify-between gap-2">
+            <span className="min-w-0 truncate">{names[id]}</span>
             <span className="font-semibold">{formatPoints(points)}</span>
           </li>
         ))}
