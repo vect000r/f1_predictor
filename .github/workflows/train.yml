@@ -7,7 +7,6 @@ on:
   push:
     branches:
       - prediction_rework
-      - rework/PKG-55-ml-train-workflow
     paths:
       - server/src/predictor/ml/**
       - server/src/predictor/model/**
