@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DriverHistory, StandingsHistoryResponse } from '../api/types'
-import { pickTopDrivers, toChartRows } from './chartData'
+import { formatRoundTick, pickTopDrivers, rankTooltipValues, toChartRows } from './chartData'
 
 function driver(id: string, points: (number | null)[]): DriverHistory {
   return { driver: { id, code: id.toUpperCase(), given_name: id, family_name: 'X' }, points }
@@ -37,5 +37,30 @@ describe('pickTopDrivers', () => {
 
   it('returns everyone when the count is larger', () => {
     expect(pickTopDrivers(HISTORY, 10)).toHaveLength(3)
+  })
+})
+
+describe('formatRoundTick', () => {
+  it('shows only the round number', () => {
+    expect(formatRoundTick(7)).toBe('R7')
+  })
+})
+
+describe('rankTooltipValues', () => {
+  const values = [
+    { id: 'low', points: 1 },
+    { id: 'high', points: 9 },
+    { id: 'mid', points: 5 },
+  ]
+
+  it('sorts by points and counts what is left out', () => {
+    expect(rankTooltipValues(values, 2)).toEqual({
+      shown: [values[1], values[2]],
+      hidden: 1,
+    })
+  })
+
+  it('hides nothing when everyone fits', () => {
+    expect(rankTooltipValues(values, 10).hidden).toBe(0)
   })
 })
