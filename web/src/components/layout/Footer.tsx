@@ -5,8 +5,8 @@ const LINK_CLASS = 'underline hover:text-pennred'
 
 export default function Footer() {
   return (
-    <footer className="border-t border-jet/20 text-sm">
-      <div className="mx-auto w-full max-w-5xl space-y-2 p-4">
+    <footer className="border-t-[3px] border-double border-jet pt-4 pb-10 text-xs">
+      <div className="space-y-2">
         <p>
           Data from{' '}
           <a

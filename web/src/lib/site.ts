@@ -1,4 +1,6 @@
-export const SITE_NAME = 'F1 Predictor'
+export const SITE_NAME_PARTS = { lead: 'F1', accent: 'Predictor' }
+
+export const SITE_NAME = `${SITE_NAME_PARTS.lead} ${SITE_NAME_PARTS.accent}`
 
 export const DISCLAIMER =
   'This is an unofficial project and is not associated in any way with the Formula 1 companies. ' +
