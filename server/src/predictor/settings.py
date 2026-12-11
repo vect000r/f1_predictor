@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     sprint_duration_minutes: int = 60
     race_duration_minutes: int = 120
     race_form_window: PositiveInt = 5
+    model_dir: Path = Path("./var/models")
+    model_release_repo: str = "vect000r/f1_predictor"
+    model_refresh_hours: PositiveInt = 24
+    model_max_bytes: PositiveInt = 60_000_000
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
     @field_validator("log_level", mode="before")

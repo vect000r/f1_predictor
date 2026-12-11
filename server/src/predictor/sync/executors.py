@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from predictor.db.models import Race
 from predictor.domain import SessionKind
+from predictor.inference.releases import refresh_model
 from predictor.ingest.cancellations import apply_cancellations
 from predictor.ingest.common import IngestResult
 from predictor.ingest.openf1 import ingest_openf1_results
@@ -192,6 +193,10 @@ def run_season_full(context: ExecutionContext, task: SyncTask) -> IngestResult:
     return result
 
 
+def run_model_refresh(context: ExecutionContext, task: SyncTask) -> IngestResult:
+    return IngestResult(int(refresh_model(context.settings)))
+
+
 EXECUTORS: Mapping[TaskKind, Executor] = {
     TaskKind.SCHEDULE_CURRENT: run_schedule_current,
     TaskKind.SCHEDULE_SEASON: run_schedule_season,
@@ -199,4 +204,5 @@ EXECUTORS: Mapping[TaskKind, Executor] = {
     TaskKind.SESSION_RESULTS: run_session_results,
     TaskKind.ROUND_CORRECTIONS: run_round_corrections,
     TaskKind.SEASON_FULL: run_season_full,
+    TaskKind.MODEL_REFRESH: run_model_refresh,
 }

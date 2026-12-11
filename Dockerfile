@@ -16,11 +16,14 @@ COPY server/ ./
 RUN uv sync --locked --no-dev
 
 FROM python:3.13-slim AS runtime
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
 RUN groupadd --gid 1000 app && useradd --uid 1000 --gid 1000 --no-create-home app
 COPY --from=server-build /app /app
 COPY --from=web-build /web/dist /app/static
 COPY --chmod=0755 docker/entrypoint.sh /app/docker/entrypoint.sh
-ENV PATH=/app/.venv/bin:$PATH STATIC_DIR=/app/static PYTHONUNBUFFERED=1 DATABASE_URL=sqlite:////data/app.db
+ENV PATH=/app/.venv/bin:$PATH STATIC_DIR=/app/static PYTHONUNBUFFERED=1 DATABASE_URL=sqlite:////data/app.db MODEL_DIR=/data/models
 WORKDIR /app
 EXPOSE 8080
 ENTRYPOINT ["/app/docker/entrypoint.sh"]

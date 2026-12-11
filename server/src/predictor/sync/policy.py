@@ -18,6 +18,7 @@ class SyncPolicy:
     correction_rounds: int = 2
     correction_interval: timedelta = timedelta(hours=24)
     full_resync_interval: timedelta = timedelta(days=7)
+    model_refresh_interval: timedelta | None = None
 
     def __post_init__(self) -> None:
         intervals = (
@@ -33,6 +34,8 @@ class SyncPolicy:
             raise ValueError("checkpoint offsets and intervals must be positive")
         if not 0 <= self.next_day_hour_utc <= LAST_HOUR:
             raise ValueError("next_day_hour_utc must be between 0 and 23")
+        if self.model_refresh_interval is not None and self.model_refresh_interval <= ZERO:
+            raise ValueError("model_refresh_interval must be positive")
         for name in COUNT_FIELDS:
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
