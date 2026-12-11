@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { isPositiveSafeInt } from '../lib/params'
 import { ApiError, apiGet } from './client'
 import type {
+  ChampionshipHistoryResponse,
   ChampionshipPredictionResponse,
   ConstructorStandingsResponse,
   DriverDetail,
@@ -9,6 +10,7 @@ import type {
   DriversResponse,
   QualifyingPredictionResponse,
   RaceDetail,
+  RacePaceResponse,
   RacePredictionResponse,
   ScheduleResponse,
   SeasonsResponse,
@@ -152,5 +154,21 @@ export function useChampionshipPrediction(season?: number) {
     ['predictions', 'championship', season],
     withQuery('/api/predictions/championship', { season }),
     isOptionalPositiveInteger(season),
+  )
+}
+
+export function useTitleHistory(season?: number) {
+  return useApiQuery<ChampionshipHistoryResponse>(
+    ['predictions', 'championship', 'history', season],
+    withQuery('/api/predictions/championship/history', { season }),
+    isOptionalPositiveInteger(season),
+  )
+}
+
+export function useRacePace(season: number | undefined, round: number | undefined) {
+  return useApiQuery<RacePaceResponse>(
+    ['pace', season, round],
+    `/api/races/${season}/${round}/pace`,
+    isPositiveInteger(season) && isPositiveInteger(round),
   )
 }

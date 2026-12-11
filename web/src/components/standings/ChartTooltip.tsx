@@ -9,9 +9,17 @@ interface ChartTooltipProps {
   round: number
   raceName?: string
   names: Record<string, string>
+  format?: (value: number) => string
 }
 
-export default function ChartTooltip({ active, values, round, raceName, names }: ChartTooltipProps) {
+export default function ChartTooltip({
+  active,
+  values,
+  round,
+  raceName,
+  names,
+  format = formatPoints,
+}: ChartTooltipProps) {
   if (!active || values.length === 0) return null
   const { shown, hidden } = rankTooltipValues(values, DRIVER_LIMIT)
   return (
@@ -27,7 +35,7 @@ export default function ChartTooltip({ active, values, round, raceName, names }:
         {shown.map(({ id, points }) => (
           <li key={id} className="flex min-w-0 justify-between gap-2">
             <span className="min-w-0 truncate">{names[id]}</span>
-            <span className="font-semibold">{formatPoints(points)}</span>
+            <span className="font-semibold">{format(points)}</span>
           </li>
         ))}
       </ol>

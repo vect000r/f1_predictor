@@ -66,6 +66,10 @@ vi.mock('../components/standings/PointsChart', () => ({
   default: () => <div>Points chart</div>,
 }))
 
+vi.mock('../components/standings/TitleOddsChart', () => ({
+  default: ({ season }: { season: number }) => <div>Title chances chart {season}</div>,
+}))
+
 const IN_SEASON = {
   '/api/status': status(),
   '/api/seasons/2031/standings/drivers': DRIVER_STANDINGS,
@@ -95,6 +99,18 @@ describe('StandingsPage', () => {
     const [firstTable] = screen.getAllByRole('table')
 
     expect(chart.compareDocumentPosition(firstTable)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('places the title chances chart between the points chart and the tables', async () => {
+    renderPage('/standings', IN_SEASON)
+    await screen.findByText('After round 4')
+
+    const points = screen.getByText('Points chart')
+    const title = screen.getByText('Title chances chart 2031')
+    const [firstTable] = screen.getAllByRole('table')
+
+    expect(points.compareDocumentPosition(title)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(title.compareDocumentPosition(firstTable)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   it('uses the season from the URL and records a change of season', async () => {
