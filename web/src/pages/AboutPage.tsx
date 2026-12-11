@@ -22,7 +22,7 @@ export default function AboutPage() {
         </h1>
         <Lede>
           A non-commercial fan and portfolio project that follows Formula 1 from the 2026
-          regulations onward, with two simple predictions.
+          regulations onward, with machine-learning predictions for races and the championship.
         </Lede>
       </header>
       <FactFigures />
@@ -33,27 +33,41 @@ export default function AboutPage() {
         <div className="space-y-8">
           <AboutSection title="The race model">
             <p>
-              Once qualifying is done, the predicted finishing order is the qualifying order.
-              Before that, drivers are ordered by their average finishing position over their most
-              recent completed races.
+              A machine-learning model learns from past results: each driver&apos;s recent form and
+              experience, how they compare with their teammate, how strong their team is and their
+              record at the circuit. Once qualifying is done, it also uses the qualifying result and
+              the starting grid.
             </p>
             <p>
-              Ties go to the driver who is better placed in the championship, then to the driver
-              id, and drivers without a result yet come last.
+              It simulates each race many times. The share of simulations in which a driver wins,
+              reaches the podium or scores points is the percentage you see. Each driver also gets a
+              chance of not finishing.
             </p>
             <PullQuote>Each race is predicted using only the data from before it.</PullQuote>
             <p>
-              The error is measured on past races: each race is predicted using only the data from
-              before it, plus its own qualifying when the prediction is based on qualifying, and
-              then compared with the actual result.
+              If the model is unavailable, a simpler method takes over and shows no percentages.
+              Once qualifying is done, the predicted finishing order is the qualifying order. Before
+              that, drivers are ordered by their average finishing position over their most recent
+              completed races. Ties go to the driver who is better placed in the championship, then
+              to the driver id, and drivers without a result yet come last.
+            </p>
+            <p>
+              The error of the simpler method is measured on past races: each race is predicted
+              using only the data from before it, plus its own qualifying when the prediction is
+              based on qualifying, and then compared with the actual result.
             </p>
           </AboutSection>
           <AboutSection title="The championship model" delay={STAGGER_SECONDS}>
             <p>
-              Projected points are a driver&apos;s current points, plus the remaining races times
-              their average points per completed race, plus the remaining sprints times their
-              average points per completed sprint. Projected positions rank by projected points,
-              then by current points.
+              The model simulates every remaining race and sprint many times and adds the points to
+              the current standings. How often a driver or a team ends up on top is their title
+              chance.
+            </p>
+            <p>
+              In the simpler method, projected points are a driver&apos;s current points, plus the
+              remaining races times their average points per completed race, plus the remaining
+              sprints times their average points per completed sprint. Projected positions rank by
+              projected points, then by current points.
             </p>
             <p>
               A driver who is missing from a completed race counts as 0 points for that race, so
@@ -61,9 +75,10 @@ export default function AboutPage() {
               is still projected for the remaining races.
             </p>
             <p>
-              The error is measured only on complete seasons: at several points during such a
-              season the projection is compared with the final standings. Until a complete season
-              exists, no championship error is shown, and the Predictions page says so.
+              The error of the simpler method is measured only on complete seasons: at several
+              points during such a season the projection is compared with the final standings.
+              Until a complete season exists, no championship error is shown, and the Predictions
+              page says so.
             </p>
           </AboutSection>
           <AboutSection title="Accuracy and limits" delay={STAGGER_SECONDS * 2}>
@@ -72,8 +87,8 @@ export default function AboutPage() {
               <Link to="/predictions" className="underline hover:text-pennred">
                 Predictions page
               </Link>{' '}
-              shows the measured errors. Only data from that regulations era onward is used, so the
-              dataset is small and the errors can be large. A machine-learning model is in the works.
+              shows how accurate past predictions have been. Rookies have little history, so their
+              estimates are rougher, and a crash, a failure or sudden rain can upset any forecast.
             </p>
             <PullQuote>
               Percentages are calibrated against past races. They are estimates, not certainties.
