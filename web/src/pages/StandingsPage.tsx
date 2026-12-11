@@ -10,6 +10,7 @@ import Reveal from '../components/motion/Reveal'
 import ConstructorStandingsTable from '../components/standings/ConstructorStandingsTable'
 import DriverStandingsTable from '../components/standings/DriverStandingsTable'
 import PointsChart from '../components/standings/PointsChart'
+import TitleOddsChart from '../components/standings/TitleOddsChart'
 import Empty from '../components/states/Empty'
 import ErrorMessage from '../components/states/ErrorMessage'
 import Loading from '../components/states/Loading'
@@ -83,6 +84,9 @@ export default function StandingsPage() {
       <>
         <Reveal>
           <PointsChart season={season} />
+        </Reveal>
+        <Reveal delay={0.1} className="empty:hidden">
+          <TitleOddsChart season={season} />
         </Reveal>
         <Reveal delay={0.2}>
           <RuledColumns>

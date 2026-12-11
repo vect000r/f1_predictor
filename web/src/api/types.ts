@@ -317,3 +317,64 @@ export interface ChampionshipPredictionResponse {
   basis?: 'model' | 'v1'
   constructors?: ConstructorOutlook[]
 }
+
+export interface DriverTitleOdds {
+  driver_id: string
+  p_title: number
+}
+
+export interface ConstructorTitleOdds {
+  constructor_id: string
+  p_title: number
+}
+
+export interface TitleOddsRound {
+  after_round: number
+  drivers: DriverTitleOdds[]
+  constructors: ConstructorTitleOdds[]
+}
+
+export interface ChampionshipHistoryResponse {
+  season: number | null
+  state: 'available' | 'unavailable'
+  unavailable_reason: 'no_model' | 'no_completed_rounds' | 'no_data' | null
+  rounds: TitleOddsRound[]
+}
+
+export interface PaceStint {
+  compound: string
+  laps: number
+  intercept_ms: number
+  slope_ms_per_lap: number
+  tyre_age_start: number
+  tyre_age_end: number
+}
+
+export interface DriverPace {
+  driver: DriverRef
+  constructor: ConstructorRef | null
+  long_run_pace_gap_ms: number | null
+  deg_ms_per_lap: number | null
+  best_lap_gap_ms: number | null
+  stints: PaceStint[]
+}
+
+export interface SessionPace {
+  type: string
+  drivers: DriverPace[]
+}
+
+export interface RaceWeather {
+  session: string
+  rainfall_share: number | null
+  track_temp_c: number | null
+  air_temp_c: number | null
+  wet: boolean
+}
+
+export interface RacePaceResponse {
+  season: number
+  round: number
+  sessions: SessionPace[]
+  weather: RaceWeather | null
+}
