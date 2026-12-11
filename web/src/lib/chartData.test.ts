@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DriverHistory, StandingsHistoryResponse } from '../api/types'
-import { constructorColor } from './colors'
-import { lineStyles, pickTopDrivers, toChartRows } from './chartData'
+import { pickTopDrivers, toChartRows } from './chartData'
 
 function driver(id: string, points: (number | null)[]): DriverHistory {
   return { driver: { id, code: id.toUpperCase(), given_name: id, family_name: 'X' }, points }
@@ -38,22 +37,5 @@ describe('pickTopDrivers', () => {
 
   it('returns everyone when the count is larger', () => {
     expect(pickTopDrivers(HISTORY, 10)).toHaveLength(3)
-  })
-})
-
-describe('lineStyles', () => {
-  it('colours by constructor and dashes the second teammate only', () => {
-    const team = { id: 'team_one', name: 'Team One' }
-    const styles = lineStyles(HISTORY.drivers, { high: team, low: team, late: null })
-
-    expect(styles.low).toEqual({
-      color: constructorColor('team_one').background,
-      dashArray: undefined,
-    })
-    expect(styles.high).toEqual({
-      color: constructorColor('team_one').background,
-      dashArray: '5 3',
-    })
-    expect(styles.late).toEqual({ color: constructorColor(null).background, dashArray: undefined })
   })
 })

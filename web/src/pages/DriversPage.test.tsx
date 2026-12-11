@@ -97,16 +97,16 @@ describe('DriversPage', () => {
       DRIVERS.map(({ driver }) => `/drivers/${driver.id}?season=${STANDINGS_SEASON}`),
     )
     expect(links.map((link) => link.textContent)).toEqual([
-      'AOAnn OneONE · #7Team AP1 · 25 pts',
-      'BTBob Two12.5 pts',
-      'CTCat ThreeCAT · #3Team B',
+      '7Ann OneTeam AP1 · 25 pts',
+      'Bob Two12.5 pts',
+      '3Cat ThreeTeam B',
     ])
   })
 
   it.each([
-    ['Ann One', [/ONE · #7/, /Team A/, /P1 · 25 pts/], []],
-    ['Bob Two', [/12\.5 pts/], [/P\d/, /#/, /Team/]],
-    ['Cat Three', [/CAT · #3/, /Team B/], [/P\d/, /pts/]],
+    ['Ann One', [/^7/, /Team A/, /P1 · 25 pts/], []],
+    ['Bob Two', [/^Bob/, /12\.5 pts/], [/P\d/, /Team/]],
+    ['Cat Three', [/^3/, /Team B/], [/P\d/, /pts/]],
   ])('shows the right details on the card of %s', async (name, present, absent) => {
     renderDrivers()
 
