@@ -1,7 +1,7 @@
 import random
 
 from model.factories import history, quali, race, result
-from predictor.ml.train import TrainConfig
+from predictor.ml.train_config import TrainConfig
 
 DRIVERS = ("ada", "bo", "cy", "dee", "eli", "fay", "gus", "hal")
 SEASONS = (2030, 2031, 2032, 2033)

@@ -1,17 +1,24 @@
 import pytest
 
 from ml.synthetic import CONFIG, DRIVERS, SEASONS, seasons
-from model.factories import PARAMS
+from model.factories import PARAMS, race
 from predictor.ml import backtest, params
 from predictor.ml.labels import build_groups
 from predictor.model.features import QUALI, RACE_POST, RACE_PRE
+from predictor.model.records import History
 
 TEST_SEASONS = (2032, 2033)
 
 
 def run(step, past=None):
     return backtest.run_backtest(
-        past or seasons(), PARAMS, form_window=3, test_seasons=1, step=step, config=CONFIG
+        past or seasons(),
+        PARAMS,
+        form_window=3,
+        test_seasons=1,
+        step=step,
+        config=CONFIG,
+        simulations=200,
     )
 
 
@@ -85,3 +92,30 @@ def test_ndcg_is_one_for_the_ideal_order_and_lower_when_reversed():
     assert backtest.ndcg_at(DRIVERS, gains, 3) == pytest.approx(1.0)
     assert backtest.ndcg_at(DRIVERS[::-1], gains, 3) < 0.5
     assert backtest.ndcg_at(DRIVERS, dict.fromkeys(DRIVERS, 0.0), 3) == 0.0
+
+
+def test_championship_is_checked_after_every_round_but_the_last():
+    result = run(backtest.STEP_SEASON)
+
+    assert [(c.season, c.after_round) for c in result.checkpoints] == [
+        (season, number) for season in TEST_SEASONS for number in range(1, 6)
+    ]
+    assert all(0 <= c.model_brier <= 2 for c in result.checkpoints)
+
+
+def test_unfinished_season_has_no_championship_checkpoints():
+    past = seasons()
+    unraced = race(2033, 7)
+
+    result = run(backtest.STEP_SEASON, History.of([*past.races, unraced], past.entries))
+
+    assert {c.season for c in result.checkpoints} == {2032}
+
+
+def test_later_races_do_not_change_earlier_probabilities():
+    shorter = run(backtest.STEP_RACE, seasons(SEASONS[:3]))
+    longer = run(backtest.STEP_RACE)
+
+    for mode, observations in shorter.probabilities.items():
+        assert [o for o in longer.probabilities[mode] if o.season == 2032] == observations
+    assert [c for c in longer.checkpoints if c.season == 2032] == shorter.checkpoints
