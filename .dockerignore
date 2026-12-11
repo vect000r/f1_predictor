@@ -7,5 +7,3 @@ web/dist
 server/var
 .git
 **/.env*
-backend
-frontend
