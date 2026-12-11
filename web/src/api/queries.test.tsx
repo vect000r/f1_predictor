@@ -8,12 +8,14 @@ import {
   useDriver,
   useDriverStandings,
   useDrivers,
+  useQualifyingPrediction,
   useRace,
   useRacePrediction,
   useSchedule,
   useSeasons,
   useStandingsHistory,
   useStatus,
+  useTeammates,
 } from './queries'
 
 function jsonStatus(status: number) {
@@ -90,6 +92,12 @@ const endpoints: [string, () => unknown, string][] = [
   ['useDrivers', () => useDrivers(2031), '/api/seasons/2031/drivers'],
   ['useDriver', () => useDriver(2031, 'some_driver'), '/api/seasons/2031/drivers/some_driver'],
   ['useRacePrediction', () => useRacePrediction(), '/api/predictions/race'],
+  ['useQualifyingPrediction', () => useQualifyingPrediction(), '/api/predictions/qualifying'],
+  [
+    'useTeammates with params',
+    () => useTeammates({ season: 2031, round: 4 }),
+    '/api/predictions/teammates?season=2031&round=4',
+  ],
   [
     'useRacePrediction with params',
     () => useRacePrediction({ season: 2031, round: 4 }),

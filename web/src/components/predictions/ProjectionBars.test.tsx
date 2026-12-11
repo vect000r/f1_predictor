@@ -53,6 +53,15 @@ describe('ProjectionBars', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(12)
   })
 
+  it('adds title chance and points range when the model provides them', () => {
+    const modelled = { ...entry(1, 100, 400), p_title: 0.62, points_p10: 310.4, points_p90: 455.6 }
+    render(<ProjectionBars entries={[modelled, entry(2, 50, 200)]} isFinal={false} />)
+
+    const [first, second] = screen.getAllByRole('listitem')
+    expect(first).toHaveTextContent('Title chance 62% · 8 in 10 simulations end on 310–456 points')
+    expect(second).not.toHaveTextContent('Title chance')
+  })
+
   it('offers no toggle for ten drivers or fewer', () => {
     render(<ProjectionBars entries={[entry(1, 1, 2)]} isFinal={false} />)
 

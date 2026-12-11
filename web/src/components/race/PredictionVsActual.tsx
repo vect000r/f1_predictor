@@ -8,6 +8,8 @@ import SectionTitle from '../editorial/SectionTitle'
 const BASIS_LABELS = {
   qualifying: 'Based on qualifying results',
   form: 'Based on recent form',
+  model_pre_qualifying: 'Based on the model, before qualifying',
+  model_post_qualifying: 'Based on the model, with qualifying results',
 }
 const NO_VALUE = '-'
 const EXACT_LABEL = 'Exact'

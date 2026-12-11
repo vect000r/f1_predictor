@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
-import type { ChampionshipBacktest, RaceBacktest } from '../../api/types'
+import type { Calibration, ChampionshipBacktest, RaceBacktest } from '../../api/types'
 import SectionTitle from '../editorial/SectionTitle'
 import Stat from '../motion/Stat'
 import { RaceAccuracyQuote } from './AccuracyQuote'
 
 const PERCENT = 100
 const PODIUM_PLACES = 3
+const BRIER_DECIMALS = 3
 
 function plural(count: number, noun: string): string {
   return count === 1 ? noun : `${noun}s`
@@ -69,17 +70,34 @@ function ChampionshipFigures({ backtest }: { backtest: ChampionshipBacktest }) {
   )
 }
 
+function CalibrationFigures({ calibration }: { calibration: Calibration }) {
+  return (
+    <div className="space-y-4 border-t border-jet pt-4">
+      <p>
+        Probabilities checked on {calibration.races} past {plural(calibration.races, 'race')}.
+      </p>
+      <dl aria-label="Probability accuracy">
+        <Figure caption="Brier score for the winner (0 is perfect)" size="text-[40px]">
+          <Stat value={calibration.brier_win} decimals={BRIER_DECIMALS} />
+        </Figure>
+      </dl>
+    </div>
+  )
+}
+
 interface AccuracyFiguresProps {
   race: RaceBacktest | null
   championship: ChampionshipBacktest | null
+  calibration?: Calibration | null
 }
 
-export default function AccuracyFigures({ race, championship }: AccuracyFiguresProps) {
-  if (!race && !championship) return null
+export default function AccuracyFigures({ race, championship, calibration }: AccuracyFiguresProps) {
+  if (!race && !championship && !calibration) return null
   return (
     <section aria-label="Accuracy" className="space-y-6">
       <SectionTitle>How accurate it has been</SectionTitle>
       {race && <RaceFigures backtest={race} />}
+      {calibration && <CalibrationFigures calibration={calibration} />}
       {championship && <ChampionshipFigures backtest={championship} />}
     </section>
   )

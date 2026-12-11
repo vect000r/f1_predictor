@@ -1,5 +1,12 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import {
+  ADA,
+  MODEL_CHAMPIONSHIP,
+  MODEL_RACE,
+  QUALIFYING,
+  TEAMMATES,
+} from '../test/predictions'
 import { renderWithProviders } from '../test/render'
 import PredictionsPage from './PredictionsPage'
 
@@ -165,12 +172,75 @@ describe('PredictionsPage', () => {
     })
     expect(section).toHaveTextContent('simple statistical baselines')
     expect(section).toHaveTextContent('current regulation era')
-    expect(section).toHaveTextContent('a percentage that would only look precise')
+    expect(section).toHaveTextContent('No percentages are shown without the model')
+    expect(section.textContent).not.toContain('look precise')
     expect(section).toHaveTextContent('Race check: past races are predicted again')
     expect(section).toHaveTextContent('only complete seasons are used')
     expect(section).toHaveTextContent('so it already knows about races that were cancelled later')
     expect(section).toHaveTextContent('ordered by driver ID, not by the official countback')
     expect(section.textContent).not.toMatch(/\b(19|20)\d{2}\b/)
+  })
+
+  it('shows the model view when the prediction comes from the model', async () => {
+    renderWithProviders(<PredictionsPage />, {
+      responses: {
+        '/api/predictions/race': { ...MODEL_RACE, in_sample: true },
+        '/api/predictions/qualifying': QUALIFYING,
+        '/api/predictions/teammates': TEAMMATES,
+        '/api/predictions/championship': MODEL_CHAMPIONSHIP,
+      },
+    })
+
+    for (const name of [
+      'Race probabilities',
+      'Qualifying prediction',
+      'Teammate battles',
+      'Accuracy',
+      "Constructors' title",
+    ]) {
+      expect(await screen.findByRole('region', { name })).toBeVisible()
+    }
+    expect(screen.getByRole('complementary', { name: 'The model' })).toHaveTextContent(
+      'this comparison flatters it',
+    )
+    expect(screen.getByRole('table', { name: 'Predicted race order' })).toBeVisible()
+    expect(
+      screen.getByText('The predicted order, based on the model, before qualifying.'),
+    ).toBeVisible()
+    expect(screen.getByRole('region', { name: 'How it works and limits' })).toHaveTextContent(
+      'calibrated against past races. They are estimates, not certainties.',
+    )
+  })
+
+  it('keeps the baseline view when there is no model', async () => {
+    const unavailable = { state: 'unavailable', unavailable_reason: 'no_model', model: null }
+    renderWithProviders(<PredictionsPage />, {
+      responses: {
+        '/api/predictions/race': {
+          ...MODEL_RACE,
+          basis: 'form',
+          model: null,
+          calibration: null,
+          entries: [{ predicted_position: 1, driver: ADA, constructor: null, actual_position: null }],
+        },
+        '/api/predictions/qualifying': { ...unavailable, entries: [] },
+        '/api/predictions/teammates': { ...unavailable, teams: [] },
+        '/api/predictions/championship': CHAMPIONSHIP,
+      },
+    })
+
+    expect(await screen.findByRole('table', { name: 'Predicted race order' })).toBeVisible()
+    expect(screen.getAllByRole('table')).toHaveLength(1)
+    for (const name of [
+      'Race probabilities',
+      'Qualifying prediction',
+      'Teammate battles',
+      'Accuracy',
+      "Constructors' title",
+    ]) {
+      expect(screen.queryByRole('region', { name })).toBeNull()
+    }
+    expect(screen.queryByRole('complementary', { name: 'The model' })).toBeNull()
   })
 
   it('keeps the page when the prediction fails to load', async () => {

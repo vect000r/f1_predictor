@@ -15,22 +15,29 @@ function Step({ number, children }: { number: number; children: ReactNode }) {
   )
 }
 
-export default function HowItWorks() {
+export default function HowItWorks({ usesModel = false }: { usesModel?: boolean }) {
   return (
     <section aria-label="How it works and limits" className="space-y-3">
       <SectionTitle>How it works and limits</SectionTitle>
       <ol className="space-y-4">
         <Step number={1}>
-          <p>
-            Both predictions are simple statistical baselines for now; a machine-learning model is in
-            the works. They only look at results already stored for the current regulation era, so
-            the amount of data is small.
-          </p>
+          {usesModel ? (
+            <p>
+              A machine-learning model learns from past results and simulates each race many times.
+              The share of simulations in which something happens is the percentage you see.
+            </p>
+          ) : (
+            <p>
+              Both predictions are simple statistical baselines for now. They only look at results
+              already stored for the current regulation era, so the amount of data is small.
+            </p>
+          )}
         </Step>
         <Step number={2}>
           <p>
-            Rather than a percentage that would only look precise, each prediction shows how far off
-            the same method has been in past races.
+            {usesModel
+              ? 'The percentages are calibrated against past races. They are estimates, not certainties.'
+              : 'No percentages are shown without the model. Each prediction shows how far off the same method has been in past races.'}
           </p>
         </Step>
         <Step number={3}>
