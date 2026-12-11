@@ -73,10 +73,11 @@ export default function AboutPage() {
                 Predictions page
               </Link>{' '}
               shows the measured errors. Only data from that regulations era onward is used, so the
-              dataset is small and the errors can be large.
+              dataset is small and the errors can be large. A machine-learning model is in the works.
             </p>
             <PullQuote>
-              No confidence scores are shown, because a made-up percentage would mislead.
+              We show how often the method has been wrong, not a confidence percentage it cannot back
+              up.
             </PullQuote>
           </AboutSection>
         </div>

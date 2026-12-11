@@ -163,9 +163,9 @@ describe('PredictionsPage', () => {
     const section = screen.getByRole('region', {
       name: 'How it works and limits',
     })
-    expect(section).toHaveTextContent('simple baselines')
+    expect(section).toHaveTextContent('simple statistical baselines')
     expect(section).toHaveTextContent('current regulation era')
-    expect(section).toHaveTextContent('no confidence score')
+    expect(section).toHaveTextContent('a percentage that would only look precise')
     expect(section).toHaveTextContent('Race check: past races are predicted again')
     expect(section).toHaveTextContent('only complete seasons are used')
     expect(section).toHaveTextContent('so it already knows about races that were cancelled later')
