@@ -20,6 +20,8 @@ KEYS = {
     "remaining_sprints",
     "entries",
     "backtest",
+    "basis",
+    "constructors",
 }
 ENTRY_KEYS = {
     "projected_position",
@@ -27,6 +29,11 @@ ENTRY_KEYS = {
     "current_points",
     "projected_points",
     "points_per_race",
+    "p_title",
+    "p_top3",
+    "expected_points",
+    "points_p10",
+    "points_p90",
 }
 BACKTEST_KEYS = {
     "checkpoints",

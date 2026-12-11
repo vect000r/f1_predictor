@@ -1,3 +1,4 @@
+import threading
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Annotated
@@ -6,6 +7,7 @@ from fastapi import Depends, HTTPException, Path, Query, Request
 from sqlalchemy.orm import Session
 
 from predictor.db.models import Season
+from predictor.inference.service import PredictionService
 from predictor.settings import Settings
 
 
@@ -19,6 +21,19 @@ def get_db(request: Request) -> Iterator[Session]:
 
 def get_settings(request: Request) -> Settings:
     return request.app.state.settings
+
+
+prediction_service_lock = threading.Lock()
+
+
+def get_prediction_service(request: Request) -> PredictionService:
+    state = request.app.state
+    with prediction_service_lock:
+        if not hasattr(state, "prediction_service"):
+            state.prediction_service = PredictionService(
+                state.model_store, state.settings.ml_simulations
+            )
+    return state.prediction_service
 
 
 def get_now() -> datetime:
@@ -38,6 +53,7 @@ RoundQuery = Annotated[int, Query(ge=ROUND_MIN, le=ROUND_MAX)]
 DbSession = Annotated[Session, Depends(get_db)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
 Now = Annotated[datetime, Depends(get_now)]
+Predictions = Annotated[PredictionService, Depends(get_prediction_service)]
 
 
 def season_year(year: YearPath, db: DbSession, settings: AppSettings) -> int:

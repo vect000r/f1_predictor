@@ -7,8 +7,9 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
+from predictor.model.features import FEATURE_SCHEMA_VERSION
+
 FORMAT = 1
-SUPPORTED_FEATURE_SCHEMA = 1
 MANIFEST_NAME = "manifest.json"
 HISTORY_NAME = "history.sqlite"
 MODEL_NAMES = ("race_pre", "race_post", "quali", "dnf")
@@ -48,7 +49,7 @@ def is_compatible(data: object) -> bool:
     return (
         isinstance(data, Mapping)
         and data.get("format") == FORMAT
-        and data.get("feature_schema") == SUPPORTED_FEATURE_SCHEMA
+        and data.get("feature_schema") == FEATURE_SCHEMA_VERSION
     )
 
 
