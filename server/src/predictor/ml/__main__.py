@@ -13,7 +13,8 @@ from predictor.ml.backtest import STEP_RACE, STEPS, run_backtest
 from predictor.ml.history_source import load_history
 from predictor.ml.report import build_report, write_report
 from predictor.ml.telemetry_backfill import run_telemetry_backfill
-from predictor.ml.train import TrainConfig, train_final, write_models
+from predictor.ml.train import train_final, write_models
+from predictor.ml.train_config import TrainConfig
 from predictor.model.features import FEATURE_NAMES, RACE_PRE, FeatureParams, build_matrix
 from predictor.settings import Settings, get_settings
 
@@ -108,6 +109,7 @@ def backtest(args: argparse.Namespace, settings: Settings) -> str:
         settings.race_form_window,
         args.test_seasons,
         args.step,
+        simulations=settings.ml_simulations,
     )
     report = build_report(result)
     write_report(report, args.out)

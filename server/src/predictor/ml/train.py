@@ -1,30 +1,27 @@
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import lightgbm as lgb
 import numpy as np
 
 from predictor.ml import params
+from predictor.ml.calibrate import fit_temperature
+from predictor.ml.dnf import DnfModel, build_rows, train_dnf
 from predictor.ml.labels import Group, build_groups
+from predictor.ml.train_config import TrainConfig
 from predictor.model.features import (
     FEATURE_NAMES,
     FEATURE_SCHEMA_VERSION,
+    QUALI,
     RACE_POST,
     FeatureParams,
 )
-from predictor.model.records import History
+from predictor.model.points import PointsScheme, derive_points
+from predictor.model.records import FINISHED, LAPPED, QUALIFYING, RACE, History
 
-
-@dataclass(frozen=True)
-class TrainConfig:
-    num_boost_round: int = params.NUM_BOOST_ROUND
-    min_boost_round: int = params.MIN_BOOST_ROUND
-    early_stopping_rounds: int = params.EARLY_STOPPING_ROUNDS
-    min_data_in_leaf: int = params.MIN_DATA_IN_LEAF
-    num_threads: int = params.NUM_THREADS
-    seed: int = params.SEED
+CLASSIFIED = (FINISHED, LAPPED)
 
 
 @dataclass(frozen=True)
@@ -41,6 +38,9 @@ class Ranker:
 class Training:
     objective: str
     models: dict[str, Ranker]
+    temperatures: dict[str, float]
+    dnf: DnfModel
+    points: PointsScheme
 
 
 def booster_params(objective: str, config: TrainConfig) -> dict:
@@ -149,17 +149,38 @@ def fit_ranker(
     return Ranker(booster, iterations)
 
 
+def finishing_scores(
+    history: History, groups: Sequence[Group], mode: str, ranker: Ranker
+) -> list[np.ndarray]:
+    session = QUALIFYING if mode == QUALI else RACE
+    orders = []
+    for group in groups:
+        positions = {
+            entry.driver_id: entry.position
+            for entry in history.entries_for(group.key)
+            if entry.session == session
+            and entry.status_class in CLASSIFIED
+            and entry.position is not None
+        }
+        scores = dict(zip(group.driver_ids, ranker.scores(group.X), strict=True))
+        finishers = sorted(positions.keys() & scores.keys(), key=positions.get)
+        orders.append(np.array([scores[driver] for driver in finishers]))
+    return orders
+
+
 def train_final(history: History, feature_params: FeatureParams, config: TrainConfig) -> Training:
     groups = {mode: list(build_groups(history, mode, feature_params)) for mode in FEATURE_NAMES}
     selections = {}
+    validation = {}
     for mode, mode_groups in groups.items():
         latest = max((group.season for group in mode_groups), default=None)
         previous = [group for group in mode_groups if group.season != latest]
         valid_season = max((group.season for group in previous), default=None)
+        validation[mode] = [group for group in previous if group.season == valid_season]
         for objective in params.OBJECTIVES:
             selections[(mode, objective)] = select_ranker(
                 [group for group in previous if group.season != valid_season],
-                [group for group in previous if group.season == valid_season],
+                validation[mode],
                 mode,
                 objective,
                 config,
@@ -173,13 +194,28 @@ def train_final(history: History, feature_params: FeatureParams, config: TrainCo
         )
         for mode, mode_groups in groups.items()
     }
-    return Training(objective, models)
+    temperatures = {
+        mode: fit_temperature(
+            finishing_scores(history, validation[mode], mode, selections[(mode, objective)])
+        )
+        for mode in models
+    }
+    rows = build_rows(history, feature_params)
+    dnf = train_dnf(rows, validation[RACE_POST][0].season, config)
+    return Training(objective, models, temperatures, dnf, derive_points(history))
 
 
 def write_models(training: Training, directory: Path) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     for mode, ranker in training.models.items():
         ranker.booster.save_model(directory / f"{mode}.txt", num_iteration=ranker.iterations)
+    training.dnf.booster.save_model(directory / "dnf.txt", num_iteration=training.dnf.iterations)
+    calibration = {
+        "temperature": training.temperatures,
+        "dnf": {"a": training.dnf.a, "b": training.dnf.b},
+        "points": asdict(training.points),
+    }
+    (directory / "calibration.json").write_text(json.dumps(calibration, indent=2) + "\n")
     summary = {
         "objective": training.objective,
         "iterations": {mode: ranker.iterations for mode, ranker in training.models.items()},

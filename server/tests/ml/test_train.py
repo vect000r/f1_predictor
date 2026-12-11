@@ -9,6 +9,7 @@ from ml.synthetic import CONFIG, seasons
 from model.factories import PARAMS
 from predictor.ml import params
 from predictor.ml.__main__ import main
+from predictor.ml.dnf import RELIABILITY_FEATURES
 from predictor.ml.labels import build_groups
 from predictor.ml.train import (
     booster_params,
@@ -85,6 +86,12 @@ def test_final_models_are_written_with_their_description(tmp_path):
 
     summary = json.loads((tmp_path / "train.json").read_text())
     assert summary["objective"] in params.OBJECTIVES
+    calibration = json.loads((tmp_path / "calibration.json").read_text())
+    assert set(calibration["temperature"]) == set(FEATURE_NAMES)
+    assert all(value > 0 for value in calibration["temperature"].values())
+    assert set(calibration["dnf"]) == {"a", "b"}
+    assert calibration["points"]["race"] == [8, 7, 6, 5, 4, 3, 2, 1]
+    assert lgb.Booster(model_file=tmp_path / "dnf.txt").feature_name() == list(RELIABILITY_FEATURES)
     assert summary["feature_schema"] == FEATURE_SCHEMA_VERSION
     assert set(summary["iterations"]) == set(FEATURE_NAMES)
     for mode, names in FEATURE_NAMES.items():
