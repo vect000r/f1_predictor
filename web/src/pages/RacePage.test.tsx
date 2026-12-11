@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router'
 import type { QualifyingRow, RaceDetail, ResultRow } from '../api/types'
-import { formatDateTime } from '../lib/format'
+import { formatDate, formatDateTime } from '../lib/format'
 import { renderWithProviders } from '../test/render'
 import RacePage from './RacePage'
 
@@ -58,6 +58,10 @@ const QUALIFYING_ROW: QualifyingRow = {
   q3: '1:19.000',
 }
 
+function bothTimes(iso: string): string {
+  return `${formatDateTime(iso, { timeZone: 'UTC' })} UTC${formatDateTime(iso)} local`
+}
+
 function renderRacePage(route: string, responses: Record<string, unknown> = {}) {
   return renderWithProviders(
     <Routes>
@@ -72,7 +76,7 @@ describe('RacePage', () => {
     renderRacePage('/races/2031/4', { [RACE_URL]: raceDetail() })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Test Grand Prix' })).toBeVisible()
-    expect(screen.getByText('Round 4')).toBeVisible()
+    expect(screen.getByText(`Round 4 · ${formatDate('2031-03-16')}`)).toBeVisible()
     expect(screen.getByText('Test Circuit, Testville, Testland')).toBeVisible()
     expect(screen.getByText('Completed')).toBeVisible()
   })
@@ -96,8 +100,8 @@ describe('RacePage', () => {
 
     expect(items.map((item) => item.textContent)).toEqual([
       'Sprint qualifyingTime to be confirmed',
-      `Qualifying${formatDateTime(QUALIFYING_START)}`,
-      `Race${formatDateTime(RACE_START)}`,
+      `Qualifying${bothTimes(QUALIFYING_START)}`,
+      `Race${bothTimes(RACE_START)}`,
     ])
     expect(items[2].querySelector('time')).toHaveAttribute('datetime', RACE_START)
   })
@@ -235,5 +239,17 @@ describe('RacePage', () => {
     await screen.findByRole('heading', { name: 'Sessions' })
 
     expect(screen.queryByRole('heading', { name: /Prediction/ })).not.toBeInTheDocument()
+  })
+
+  it('names the winner in a block above the race table', async () => {
+    const results = { qualifying: [], sprint: [], race: [resultRow()] }
+    renderRacePage('/races/2031/4', { [RACE_URL]: raceDetail({ results }) })
+
+    const winner = await screen.findByRole('group', { name: 'Race winner' })
+
+    expect(winner).toHaveTextContent('P1')
+    expect(winner).toHaveTextContent('Ada Alpha')
+    expect(winner).toHaveTextContent('Team One')
+    expect(winner).toHaveTextContent('25 points')
   })
 })

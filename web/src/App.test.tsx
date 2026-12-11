@@ -6,7 +6,7 @@ import { renderWithProviders } from './test/render'
 
 const routes = [
   ['/', 'Home'],
-  ['/schedule', 'Schedule'],
+  ['/schedule', 'The calendar'],
   ['/races/2031/4', 'Race not found'],
   ['/standings', 'Standings'],
   ['/drivers', 'Drivers'],

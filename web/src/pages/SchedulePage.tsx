@@ -4,6 +4,8 @@ import { useSchedule, useStatus } from '../api/queries'
 import type { RaceSummary } from '../api/types'
 import RaceStatusBadge from '../components/RaceStatusBadge'
 import SeasonSelect from '../components/SeasonSelect'
+import Kicker from '../components/editorial/Kicker'
+import Reveal from '../components/motion/Reveal'
 import Empty from '../components/states/Empty'
 import ErrorMessage from '../components/states/ErrorMessage'
 import Loading from '../components/states/Loading'
@@ -12,9 +14,8 @@ import { parsePositiveIntParam } from '../lib/params'
 
 const SEASON_PARAM = 'season'
 const NOT_FOUND_STATUS = 404
-const LINK_CLASS = 'underline hover:text-pennred'
-const HEADER_CELL_CLASS = 'p-2 font-bold'
-const CELL_CLASS = 'p-2 align-top'
+const PAGE_TITLE = 'The calendar'
+const REVEAL_STAGGER_SECONDS = 0.2
 
 function raceDateLabel(race: RaceSummary): string {
   const raceSession = race.sessions.find((session) => session.kind === 'race')
@@ -30,27 +31,41 @@ function circuitLabel(race: RaceSummary): string {
 interface ScheduleRowProps {
   season: number
   race: RaceSummary
+  isNext: boolean
 }
 
-function ScheduleRow({ season, race }: ScheduleRowProps) {
+function ScheduleRow({ season, race, isNext }: ScheduleRowProps) {
   const nameClass = race.status === 'cancelled' ? 'line-through' : ''
   return (
-    <tr className="border-b border-jet/20">
-      <td className={CELL_CLASS}>{race.round}</td>
-      <td className={CELL_CLASS}>
-        <Link to={`/races/${season}/${race.round}`} className={`${LINK_CLASS} ${nameClass}`}>
-          {race.name}
-        </Link>
-        {race.has_sprint && (
-          <span className="ml-2 border border-caramel px-1 text-xs font-bold text-jet">Sprint</span>
-        )}
-      </td>
-      <td className={CELL_CLASS}>{circuitLabel(race)}</td>
-      <td className={CELL_CLASS}>{raceDateLabel(race)}</td>
-      <td className={CELL_CLASS}>
+    <li
+      aria-current={isNext ? 'true' : undefined}
+      className="grid grid-cols-[3rem_1fr] gap-x-4 border-b border-dotted border-jet/40 py-4 md:grid-cols-[4rem_1fr_auto]"
+    >
+      <span className="font-display text-[32px] font-black leading-none text-pennred tabular-nums">
+        {race.round}
+      </span>
+      <div>
+        {isNext && <Kicker>Next</Kicker>}
+        <h2 className="text-[22px] font-bold leading-tight">
+          <Link
+            to={`/races/${season}/${race.round}`}
+            className={`hover:text-pennred ${nameClass}`}
+          >
+            {race.name}
+          </Link>
+          {race.has_sprint && (
+            <span className="ml-2 border border-caramel px-1 align-middle font-sans text-[11px] font-semibold uppercase tracking-[0.2em]">
+              Sprint
+            </span>
+          )}
+        </h2>
+        <p>{circuitLabel(race)}</p>
+      </div>
+      <div className="col-start-2 flex flex-wrap items-center gap-3 md:col-start-3 md:flex-col md:items-end md:gap-1">
+        <span className="tabular-nums">{raceDateLabel(race)}</span>
         <RaceStatusBadge status={race.status} />
-      </td>
-    </tr>
+      </div>
+    </li>
   )
 }
 
@@ -68,36 +83,22 @@ function SeasonSchedule({ season }: SeasonScheduleProps) {
   }
   if (schedule.data.races.length === 0)
     return <Empty message="No races scheduled for this season." />
+  const nextRound = schedule.data.races.find(
+    ({ status }) => status === 'upcoming' || status === 'in_progress',
+  )?.round
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-left">
-        <caption className="sr-only">{season} race calendar</caption>
-        <thead>
-          <tr className="border-b border-jet">
-            <th scope="col" className={HEADER_CELL_CLASS}>
-              Round
-            </th>
-            <th scope="col" className={HEADER_CELL_CLASS}>
-              Race
-            </th>
-            <th scope="col" className={HEADER_CELL_CLASS}>
-              Circuit
-            </th>
-            <th scope="col" className={HEADER_CELL_CLASS}>
-              Date
-            </th>
-            <th scope="col" className={HEADER_CELL_CLASS}>
-              Status
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {schedule.data.races.map((race) => (
-            <ScheduleRow key={race.round} season={season} race={race} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Reveal delay={REVEAL_STAGGER_SECONDS}>
+      <ol aria-label={`${season} race calendar`} className="border-t border-jet">
+        {schedule.data.races.map((race) => (
+          <ScheduleRow
+            key={race.round}
+            season={season}
+            race={race}
+            isNext={race.round === nextRound}
+          />
+        ))}
+      </ol>
+    </Reveal>
   )
 }
 
@@ -114,12 +115,21 @@ export default function SchedulePage() {
   else if (season !== undefined) body = <SeasonSchedule season={season} />
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold">Schedule</h1>
-      <SeasonSelect
-        value={season}
-        onChange={(year) => setSearchParams({ [SEASON_PARAM]: String(year) })}
-      />
+    <div className="flex flex-col gap-6">
+      <Reveal>
+        <header className="flex flex-wrap items-end justify-between gap-4 border-b-[3px] border-double border-jet pb-4">
+          <div>
+            {season !== undefined && <Kicker>Season {season}</Kicker>}
+            <h1 className="text-[44px] font-black leading-[0.95] tracking-[-0.03em] md:text-[76px]">
+              {PAGE_TITLE}
+            </h1>
+          </div>
+          <SeasonSelect
+            value={season}
+            onChange={(year) => setSearchParams({ [SEASON_PARAM]: String(year) })}
+          />
+        </header>
+      </Reveal>
       {body}
     </div>
   )
