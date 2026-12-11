@@ -17,7 +17,7 @@ export default function DriverAvatar({ driver, constructor, size = DEFAULT_SIZE 
     <span
       role="img"
       aria-label={`${driver.given_name} ${driver.family_name}`}
-      className="inline-flex shrink-0 items-center justify-center rounded-full font-bold"
+      className="inline-flex shrink-0 items-center justify-center font-bold"
       style={{
         width: size,
         height: size,
