@@ -1,14 +1,6 @@
-import type { ConstructorRef, DriverHistory, StandingsHistoryResponse } from '../api/types'
-import { constructorColor } from './colors'
+import type { DriverHistory, StandingsHistoryResponse } from '../api/types'
 
 export type ChartRow = Record<string, number | null>
-
-export interface LineStyle {
-  color: string
-  dashArray: string | undefined
-}
-
-const TEAMMATE_DASH = '5 3'
 
 function finalPoints(driver: DriverHistory): number {
   const reached = driver.points.filter((points) => points !== null)
@@ -29,20 +21,16 @@ export function pickTopDrivers(history: StandingsHistoryResponse, count: number)
   return [...history.drivers].sort((a, b) => finalPoints(b) - finalPoints(a)).slice(0, count)
 }
 
-export function lineStyles(
-  drivers: DriverHistory[],
-  constructorsByDriver: Record<string, ConstructorRef | null | undefined>,
-): Record<string, LineStyle> {
-  const seen = new Set<string>()
-  const styles: Record<string, LineStyle> = {}
-  drivers.forEach(({ driver }) => {
-    const constructorId = constructorsByDriver[driver.id]?.id
-    const isSecond = constructorId !== undefined && seen.has(constructorId)
-    if (constructorId !== undefined) seen.add(constructorId)
-    styles[driver.id] = {
-      color: constructorColor(constructorId).background,
-      dashArray: isSecond ? TEAMMATE_DASH : undefined,
-    }
-  })
-  return styles
+export function formatRoundTick(round: number | string): string {
+  return `R${round}`
+}
+
+export interface TooltipValue {
+  id: string
+  points: number
+}
+
+export function rankTooltipValues(values: TooltipValue[], limit: number) {
+  const ranked = [...values].sort((a, b) => b.points - a.points)
+  return { shown: ranked.slice(0, limit), hidden: Math.max(ranked.length - limit, 0) }
 }

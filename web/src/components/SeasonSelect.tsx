@@ -11,7 +11,7 @@ export default function SeasonSelect({ value, onChange }: SeasonSelectProps) {
   const selectId = useId()
   return (
     <div className="flex items-center gap-2">
-      <label htmlFor={selectId} className="font-bold">
+      <label htmlFor={selectId} className="text-[11px] font-semibold uppercase tracking-[0.2em]">
         Season
       </label>
       <select
@@ -19,7 +19,7 @@ export default function SeasonSelect({ value, onChange }: SeasonSelectProps) {
         value={value ?? ''}
         disabled={!seasons.data}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="border border-jet bg-white p-1 text-jet"
+        className="border-b-2 border-jet bg-paper p-1 font-semibold text-jet"
       >
         {seasons.data?.seasons.map(({ year }) => (
           <option key={year} value={year}>

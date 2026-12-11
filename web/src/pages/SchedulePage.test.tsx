@@ -88,18 +88,20 @@ function renderSchedule(route = '/schedule', responses: Record<string, unknown> 
 }
 
 async function rowFor(name: string) {
-  return await screen.findByRole('row', { name: new RegExp(name) })
+  const link = await screen.findByRole('link', { name: new RegExp(name) })
+  return link.closest('li') as HTMLLIElement
 }
 
 describe('SchedulePage', () => {
-  it('defaults to the season from the status and lists every race in a table', async () => {
+  it('defaults to the season from the status and lists every race', async () => {
     renderSchedule()
 
     await rowFor('Round 1 Grand Prix')
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Schedule' })).toBeInTheDocument()
-    expect(screen.getByRole('table', { name: `${SEASON} race calendar` })).toBeInTheDocument()
-    expect(screen.getAllByRole('row')).toHaveLength(SCHEDULE.races.length + 1)
+    expect(screen.getByRole('heading', { level: 1, name: 'The calendar' })).toBeInTheDocument()
+    expect(screen.getByText(`Season ${SEASON}`)).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: `${SEASON} race calendar` })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(SCHEDULE.races.length)
     expect(screen.getByRole('combobox', { name: 'Season' })).toHaveValue(String(SEASON))
   })
 
@@ -171,10 +173,20 @@ describe('SchedulePage', () => {
   it('shows only the day when the race has no start time', async () => {
     renderSchedule()
 
-    const cells = within(await rowFor('Round 3 ')).getAllByRole('cell')
+    const row = await rowFor('Round 3 ')
 
-    expect(cells[3]).toHaveTextContent('Apr 20, 2031')
-    expect(cells[3]).not.toHaveTextContent(':')
+    expect(within(row).getByText('Apr 20, 2031')).toBeInTheDocument()
+    expect(row).not.toHaveTextContent(':')
+  })
+
+  it('marks only the first race still to be run as next', async () => {
+    renderSchedule()
+
+    const next = await rowFor('Round 2 ')
+
+    expect(within(next).getByText('Next')).toBeInTheDocument()
+    expect(next).toHaveAttribute('aria-current', 'true')
+    expect(screen.getAllByText('Next')).toHaveLength(1)
   })
 
   it('uses the season in the URL instead of the status season', async () => {

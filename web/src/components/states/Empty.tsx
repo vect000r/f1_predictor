@@ -3,5 +3,5 @@ interface EmptyProps {
 }
 
 export default function Empty({ message }: EmptyProps) {
-  return <p className="p-3 text-jet/70">{message}</p>
+  return <p className="border-y border-dotted border-jet/40 py-3 font-display italic">{message}</p>
 }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DriverHistory, StandingsHistoryResponse } from '../api/types'
-import { constructorColor } from './colors'
-import { lineStyles, pickTopDrivers, toChartRows } from './chartData'
+import { formatRoundTick, pickTopDrivers, rankTooltipValues, toChartRows } from './chartData'
 
 function driver(id: string, points: (number | null)[]): DriverHistory {
   return { driver: { id, code: id.toUpperCase(), given_name: id, family_name: 'X' }, points }
@@ -41,19 +40,27 @@ describe('pickTopDrivers', () => {
   })
 })
 
-describe('lineStyles', () => {
-  it('colours by constructor and dashes the second teammate only', () => {
-    const team = { id: 'team_one', name: 'Team One' }
-    const styles = lineStyles(HISTORY.drivers, { high: team, low: team, late: null })
+describe('formatRoundTick', () => {
+  it('shows only the round number', () => {
+    expect(formatRoundTick(7)).toBe('R7')
+  })
+})
 
-    expect(styles.low).toEqual({
-      color: constructorColor('team_one').background,
-      dashArray: undefined,
+describe('rankTooltipValues', () => {
+  const values = [
+    { id: 'low', points: 1 },
+    { id: 'high', points: 9 },
+    { id: 'mid', points: 5 },
+  ]
+
+  it('sorts by points and counts what is left out', () => {
+    expect(rankTooltipValues(values, 2)).toEqual({
+      shown: [values[1], values[2]],
+      hidden: 1,
     })
-    expect(styles.high).toEqual({
-      color: constructorColor('team_one').background,
-      dashArray: '5 3',
-    })
-    expect(styles.late).toEqual({ color: constructorColor(null).background, dashArray: undefined })
+  })
+
+  it('hides nothing when everyone fits', () => {
+    expect(rankTooltipValues(values, 10).hidden).toBe(0)
   })
 })

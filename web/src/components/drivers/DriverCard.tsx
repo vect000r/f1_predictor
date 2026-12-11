@@ -1,7 +1,9 @@
 import { Link } from 'react-router'
 import type { DriverListEntry } from '../../api/types'
 import { formatPoints } from '../../lib/format'
-import DriverAvatar from '../DriverAvatar'
+import { readableTeamColor, teamColor } from '../../lib/teamColors'
+
+const NUMBER_SIZE_PX = 32
 
 interface DriverCardProps {
   entry: DriverListEntry
@@ -10,26 +12,35 @@ interface DriverCardProps {
 
 export default function DriverCard({ entry, season }: DriverCardProps) {
   const { driver, constructor, permanent_number: number, standing } = entry
-  const details = [driver.code, number === null ? null : `#${number}`].filter(Boolean).join(' · ')
+  const color = teamColor(constructor?.id)
   return (
     <Link
       to={`/drivers/${driver.id}?season=${season}`}
-      className="flex items-center gap-3 border border-jet/20 p-3 hover:border-pennred"
+      className="flex items-baseline gap-4 py-3 hover:text-pennred"
     >
-      <DriverAvatar driver={driver} constructor={constructor} size={48} />
+      <span
+        className="w-12 shrink-0 font-display text-[32px] font-black leading-none"
+        style={{ color: readableTeamColor(color, NUMBER_SIZE_PX, true) }}
+      >
+        {number}
+      </span>
       <span className="flex flex-col">
-        <span className="font-bold">
+        <span className="font-display text-xl font-bold">
           {driver.given_name} {driver.family_name}
         </span>
-        {details && <span className="text-sm text-jet/70">{details}</span>}
-        {constructor && <span className="text-sm">{constructor.name}</span>}
-        {standing && (
-          <span className="text-sm font-bold text-pennred">
-            {standing.position !== null && `P${standing.position} · `}
-            {formatPoints(standing.points)} pts
+        {constructor && (
+          <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-jet">
+            <span aria-hidden="true" className="size-[3px]" style={{ backgroundColor: color }} />
+            {constructor.name}
           </span>
         )}
       </span>
+      {standing && (
+        <span className="ml-auto whitespace-nowrap font-semibold tabular-nums">
+          {standing.position !== null && `P${standing.position} · `}
+          {formatPoints(standing.points)} pts
+        </span>
+      )}
     </Link>
   )
 }

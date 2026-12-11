@@ -2,10 +2,14 @@ import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { useConstructorStandings, useDriverStandings, useStatus } from '../api/queries'
-import PointsChart from '../components/standings/PointsChart'
+import SeasonSelect from '../components/SeasonSelect'
+import Kicker from '../components/editorial/Kicker'
+import RuledColumns from '../components/editorial/RuledColumns'
+import SectionTitle from '../components/editorial/SectionTitle'
+import Reveal from '../components/motion/Reveal'
 import ConstructorStandingsTable from '../components/standings/ConstructorStandingsTable'
 import DriverStandingsTable from '../components/standings/DriverStandingsTable'
-import SeasonSelect from '../components/SeasonSelect'
+import PointsChart from '../components/standings/PointsChart'
 import Empty from '../components/states/Empty'
 import ErrorMessage from '../components/states/ErrorMessage'
 import Loading from '../components/states/Loading'
@@ -14,15 +18,16 @@ import { parsePositiveIntParam } from '../lib/params'
 const NOT_FOUND_STATUS = 404
 const OFF_SEASON = 'off_season'
 const EMPTY_TEXT = 'Standings appear after the first race.'
-const VIEWS = [
-  { value: 'drivers', label: 'Drivers' },
-  { value: 'constructors', label: 'Constructors' },
-] as const
 
-function Frame({ children }: { children: ReactNode }) {
+function Frame({ kicker, children }: { kicker?: string; children: ReactNode }) {
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Standings</h1>
+    <div className="space-y-6">
+      <header className="border-b-[3px] border-double border-jet pb-4">
+        {kicker && <Kicker>{kicker}</Kicker>}
+        <h1 className="text-[44px] font-black leading-[0.95] tracking-[-0.03em] md:text-[76px]">
+          Standings
+        </h1>
+      </header>
       {children}
     </div>
   )
@@ -33,16 +38,8 @@ export default function StandingsPage() {
   const status = useStatus()
   const seasonParam = parsePositiveIntParam(searchParams.get('season')) ?? undefined
   const season = seasonParam ?? status.data?.standings_season ?? undefined
-  const view = searchParams.get('view') === 'constructors' ? 'constructors' : 'drivers'
-  const drivers = useDriverStandings(view === 'drivers' ? season : undefined)
-  const constructors = useConstructorStandings(view === 'constructors' ? season : undefined)
-  const active = view === 'drivers' ? drivers : constructors
-
-  function updateParam(name: string, value: string) {
-    const next = new URLSearchParams(searchParams)
-    next.set(name, value)
-    setSearchParams(next)
-  }
+  const drivers = useDriverStandings(season)
+  const constructors = useConstructorStandings(season)
 
   if (seasonParam === undefined && status.isPending) {
     return (
@@ -67,44 +64,46 @@ export default function StandingsPage() {
   }
 
   const isFinal = status.data?.phase === OFF_SEASON && status.data.standings_season === season
-  const round = active.data?.round ?? null
-  const notFound = active.error instanceof ApiError && active.error.status === NOT_FOUND_STATUS
+  const round = drivers.data?.round ?? null
+  const error = drivers.error ?? constructors.error
+  const notFound = error instanceof ApiError && error.status === NOT_FOUND_STATUS
+  const roundLabel = isFinal ? 'Final standings' : `After round ${round}`
+
+  function selectSeason(year: number) {
+    const next = new URLSearchParams(searchParams)
+    next.set('season', String(year))
+    setSearchParams(next)
+  }
+
+  let body = <Loading />
+  if (drivers.data && round === null) body = <Empty message={EMPTY_TEXT} />
+  else if (error) body = <ErrorMessage message={notFound ? 'Season not found.' : undefined} />
+  else if (drivers.data && constructors.data) {
+    body = (
+      <>
+        <Reveal>
+          <PointsChart season={season} />
+        </Reveal>
+        <Reveal delay={0.2}>
+          <RuledColumns>
+            <section>
+              <SectionTitle>Drivers</SectionTitle>
+              <DriverStandingsTable standings={drivers.data.standings} />
+            </section>
+            <section>
+              <SectionTitle>Constructors</SectionTitle>
+              <ConstructorStandingsTable standings={constructors.data.standings} />
+            </section>
+          </RuledColumns>
+        </Reveal>
+      </>
+    )
+  }
 
   return (
-    <Frame>
-      <div className="flex flex-wrap items-center gap-4">
-        <SeasonSelect value={season} onChange={(year) => updateParam('season', String(year))} />
-        <div className="flex gap-2">
-          {VIEWS.map(({ value, label }) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={view === value}
-              onClick={() => updateParam('view', value)}
-              className={`border border-jet px-3 py-1 ${view === value ? 'bg-jet text-white' : 'text-jet'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-      {active.isPending && <Loading />}
-      {active.error && <ErrorMessage message={notFound ? 'Season not found.' : undefined} />}
-      {active.data && round === null && <Empty message={EMPTY_TEXT} />}
-      {active.data && round !== null && (
-        <>
-          <p className="font-bold">{isFinal ? 'Final standings' : `After round ${round}`}</p>
-          {view === 'drivers' && drivers.data && (
-            <>
-              <DriverStandingsTable standings={drivers.data.standings} />
-              <PointsChart season={season} standings={drivers.data.standings} />
-            </>
-          )}
-          {view === 'constructors' && constructors.data && (
-            <ConstructorStandingsTable standings={constructors.data.standings} />
-          )}
-        </>
-      )}
+    <Frame kicker={round === null ? undefined : roundLabel}>
+      <SeasonSelect value={season} onChange={selectSeason} />
+      {body}
     </Frame>
   )
 }

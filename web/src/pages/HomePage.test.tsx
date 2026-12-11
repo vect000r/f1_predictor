@@ -13,12 +13,97 @@ const STATUS = {
   last_sync_status: null,
 }
 
-describe('HomePage', () => {
-  it('shows the heading and the phase banner', async () => {
-    renderWithProviders(<HomePage />, { responses: { '/api/status': STATUS } })
+const NAMES = ['One', 'Two', 'Three', 'Four', 'Five', 'Six']
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible()
-    expect(await screen.findByText('2031 season · after round 4')).toBeVisible()
+const DRIVER_STANDINGS = {
+  season: 2031,
+  round: 4,
+  standings: NAMES.map((family, index) => ({
+    position: index + 1,
+    driver: { id: family, code: null, given_name: 'Test', family_name: family },
+    constructor: null,
+    points: 100 - index,
+    wins: 0,
+  })),
+}
+
+const CONSTRUCTOR_STANDINGS = {
+  season: 2031,
+  round: 4,
+  standings: NAMES.map((name, index) => ({
+    position: index + 1,
+    constructor: { id: name, name: `Team ${name}` },
+    points: 200 - index,
+    wins: 0,
+  })),
+}
+
+const BACKTEST = {
+  races: 5,
+  mean_abs_position_error: 2.34,
+  spearman_mean: null,
+  winner_hit_rate: 0.6,
+  podium_overlap: 0.5,
+}
+
+function renderHome(backtest: typeof BACKTEST | null) {
+  return renderWithProviders(<HomePage />, {
+    responses: {
+      '/api/status': STATUS,
+      '/api/seasons/2031/standings/drivers': DRIVER_STANDINGS,
+      '/api/seasons/2031/standings/constructors': CONSTRUCTOR_STANDINGS,
+      '/api/predictions/race': { state: 'upcoming', backtest },
+    },
+  })
+}
+
+describe('HomePage', () => {
+  it('shows the hero headline and the leader block', async () => {
+    renderHome(BACKTEST)
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'One leads by 1 point.' }),
+    ).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Championship leader' })).toHaveTextContent('P1')
+  })
+
+  it('shows the top five drivers and constructors with links', async () => {
+    renderHome(BACKTEST)
+
+    const drivers = within(await screen.findByRole('region', { name: 'Drivers standings' }))
+    const teams = within(screen.getByRole('region', { name: 'Constructors standings' }))
+
+    expect(await drivers.findAllByRole('listitem')).toHaveLength(5)
+    expect(await teams.findAllByRole('listitem')).toHaveLength(5)
+    expect(drivers.getByRole('link', { name: /Test One/ })).toHaveAttribute('href', '/drivers/One')
+    expect(teams.getByRole('link', { name: /Team One/ })).toHaveAttribute('href', '/standings')
+    expect(drivers.getByRole('link', { name: 'Full standings' })).toHaveAttribute(
+      'href',
+      '/standings',
+    )
+  })
+
+  it('shows the accuracy pull quote as a third column', async () => {
+    renderHome(BACKTEST)
+
+    const column = within(await screen.findByRole('region', { name: 'How we did' }))
+
+    expect(column.getByRole('blockquote')).toHaveTextContent('60%')
+    expect(column.getByRole('blockquote')).toHaveTextContent('2.3 positions')
+    expect(column.getByRole('link', { name: 'All predictions' })).toHaveAttribute(
+      'href',
+      '/predictions',
+    )
+  })
+
+  it('hides the quote without a backtest', async () => {
+    renderHome(null)
+
+    const drivers = within(await screen.findByRole('region', { name: 'Drivers standings' }))
+    await drivers.findAllByRole('listitem')
+
+    expect(screen.queryByRole('region', { name: 'How we did' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('blockquote')).not.toBeInTheDocument()
   })
 
   it('keeps the page when the status fails to load', async () => {
@@ -27,94 +112,6 @@ describe('HomePage', () => {
     })
 
     expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0)
-    expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible()
-  })
-
-  describe('previews', () => {
-    function driver(family: string) {
-      return { id: family, code: null, given_name: 'Test', family_name: family }
-    }
-
-    const NAMES = ['One', 'Two', 'Three', 'Four', 'Five', 'Six']
-    const STANDINGS = {
-      season: 2031,
-      round: 4,
-      standings: NAMES.map((family, index) => ({
-        position: index + 1,
-        driver: driver(family),
-        constructor: null,
-        points: 100 - index,
-        wins: 0,
-      })),
-    }
-    const PREDICTION = {
-      season: 2031,
-      round: 5,
-      race_name: 'Test Grand Prix',
-      state: 'upcoming',
-      unavailable_reason: null,
-      basis: 'qualifying',
-      entries: NAMES.map((family, index) => ({
-        predicted_position: index + 1,
-        driver: driver(family),
-        constructor: null,
-        actual_position: null,
-      })),
-      backtest: null,
-    }
-
-    function renderHome(responses: Record<string, unknown>) {
-      renderWithProviders(<HomePage />, {
-        responses: { '/api/status': STATUS, ...responses },
-      })
-    }
-
-    it('shows the top five standings with a link to the full table', async () => {
-      renderHome({ '/api/seasons/2031/standings/drivers': STANDINGS })
-
-      const list = within(await screen.findByRole('region', { name: 'Driver standings' }))
-      expect(await list.findAllByRole('listitem')).toHaveLength(5)
-      expect(list.queryByText('Test Six')).not.toBeInTheDocument()
-      expect(list.getByRole('link', { name: 'Full standings' })).toHaveAttribute('href', '/standings')
-    })
-
-    it('shows the top three predicted drivers with the basis label', async () => {
-      renderHome({ '/api/predictions/race': PREDICTION })
-
-      const section = within(await screen.findByRole('region', { name: /Race prediction/ }))
-      expect(await section.findByText('from qualifying')).toBeVisible()
-      expect(section.getAllByRole('listitem')).toHaveLength(3)
-      expect(section.getByRole('link', { name: 'All predictions' })).toHaveAttribute(
-        'href',
-        '/predictions',
-      )
-    })
-
-    it('labels a form-based prediction and explains an unavailable one', async () => {
-      const { unmount } = renderWithProviders(<HomePage />, {
-        responses: { '/api/status': STATUS, '/api/predictions/race': { ...PREDICTION, basis: 'form' } },
-      })
-      expect(await screen.findByText('from recent form')).toBeVisible()
-      unmount()
-
-      renderHome({
-        '/api/predictions/race': {
-          ...PREDICTION,
-          state: 'unavailable',
-          unavailable_reason: 'insufficient_data',
-          basis: null,
-          entries: [],
-        },
-      })
-      expect(await screen.findByText('Not enough data to predict this race yet.')).toBeVisible()
-    })
-
-    it('keeps the other sections when one section fails', async () => {
-      renderHome({ '/api/predictions/race': PREDICTION })
-
-      const standings = within(await screen.findByRole('region', { name: 'Driver standings' }))
-      expect(await standings.findByRole('alert')).toBeVisible()
-      expect(await screen.findByText('from qualifying')).toBeVisible()
-    })
+    expect(await screen.findByRole('heading', { level: 1 })).toBeVisible()
   })
 })

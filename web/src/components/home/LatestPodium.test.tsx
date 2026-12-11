@@ -53,9 +53,9 @@ describe('LatestPodium', () => {
     const items = within(await screen.findByRole('list')).getAllByRole('listitem')
 
     expect(items.map((item) => item.textContent)).toEqual([
-      '1TFTest First25 pts',
-      '2TSTest Second18 pts',
-      '3TTTest Third15 pts',
+      '1Test First25 pts',
+      '2Test Second18 pts',
+      '3Test Third15 pts',
     ])
     expect(screen.getByRole('heading', { name: /Test Grand Prix/ })).toBeVisible()
   })

@@ -50,10 +50,12 @@ describe('PredictionVsActual', () => {
     )
 
     expect(await screen.findByText('Average error: 1.0 positions')).toBeVisible()
-    expect(rowCells(1).slice(1)).toEqual(['P1', 'P3', '+2'])
-    expect(rowCells(2).slice(1)).toEqual(['P2', 'P1', '-1'])
-    expect(rowCells(3).slice(1)).toEqual(['P3', 'P3', '0'])
-    expect(rowCells(4).slice(1)).toEqual(['P4', '-', '-'])
+    expect(rowCells(1)).toEqual(['P1ADa Driver', 'P3+2'])
+    expect(rowCells(2)).toEqual(['P2BDb Driver', 'P1-1'])
+    expect(rowCells(3)).toEqual(['P3CDc Driver', 'P3Exact'])
+    expect(rowCells(4)).toEqual(['P4DDd Driver', '-'])
+    expect(screen.getAllByRole('row')[3]).toHaveClass('text-pennred')
+    expect(screen.getAllByRole('row')[1]).not.toHaveClass('text-pennred')
   })
 
   it('shows the basis label', async () => {
@@ -70,7 +72,7 @@ describe('PredictionVsActual', () => {
     expect(await screen.findByRole('heading', { name: 'Prediction' })).toBeVisible()
     expect(screen.queryByText(/Average error/)).not.toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: 'Actual' })).not.toBeInTheDocument()
-    expect(rowCells(1)).toEqual(['ADa Driver', 'P1'])
+    expect(rowCells(1)).toEqual(['P1ADa Driver'])
   })
 
   it('renders nothing when the prediction is unavailable', async () => {

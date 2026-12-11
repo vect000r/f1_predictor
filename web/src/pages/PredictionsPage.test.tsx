@@ -39,15 +39,133 @@ describe('PredictionsPage', () => {
     expect(await screen.findByRole('region', { name: 'Championship prediction' })).toBeVisible()
   })
 
+  it.each([
+    [
+      'upcoming',
+      'Upcoming: Round 4 · Test Grand Prix',
+      'The predicted order, based on recent form (average finishing position over recent races).',
+    ],
+    [
+      'completed',
+      'Round 4 · Test Grand Prix',
+      'The predicted order, based on recent form (average finishing position over recent races), set against the result.',
+    ],
+  ])('opens an %s race with its round and basis', async (state, kicker, lede) => {
+    renderWithProviders(<PredictionsPage />, {
+      responses: { '/api/predictions/race': { ...PREDICTION, state } },
+    })
+
+    expect(await screen.findByText(kicker)).toBeVisible()
+    expect(screen.getByText(lede)).toBeVisible()
+  })
+
+  it('names the qualifying basis', async () => {
+    renderWithProviders(<PredictionsPage />, {
+      responses: { '/api/predictions/race': { ...PREDICTION, basis: 'qualifying' } },
+    })
+
+    expect(
+      await screen.findByText('The predicted order, based on the qualifying order.'),
+    ).toBeVisible()
+  })
+
+  it.each([
+    ['no_races', 'No race data yet.'],
+    ['insufficient_data', 'Not enough data to predict this race yet.'],
+  ])('explains an unavailable race prediction (%s) without a table', async (reason, message) => {
+    renderWithProviders(<PredictionsPage />, {
+      responses: {
+        '/api/predictions/race': {
+          ...PREDICTION,
+          state: 'unavailable',
+          unavailable_reason: reason,
+          basis: null,
+        },
+        '/api/predictions/championship': CHAMPIONSHIP,
+      },
+    })
+
+    expect(await screen.findByText(message)).toBeVisible()
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('renders the grid and the projection when both are available', async () => {
+    const driver = { id: 'a', code: null, given_name: 'Test', family_name: 'Driver' }
+    renderWithProviders(<PredictionsPage />, {
+      responses: {
+        '/api/predictions/race': {
+          ...PREDICTION,
+          state: 'completed',
+          entries: [{ predicted_position: 1, driver, constructor: null, actual_position: 1 }],
+        },
+        '/api/predictions/championship': {
+          ...CHAMPIONSHIP,
+          state: 'projected',
+          unavailable_reason: null,
+          entries: [
+            {
+              projected_position: 1,
+              driver,
+              current_points: 10,
+              projected_points: 20,
+              points_per_race: 5,
+            },
+          ],
+        },
+      },
+    })
+
+    expect(await screen.findByRole('table', { name: 'Predicted race order' })).toBeVisible()
+    expect(await screen.findByRole('list', { name: 'Championship order' })).toBeVisible()
+    expect(screen.queryByRole('region', { name: 'Accuracy' })).toBeNull()
+  })
+
+  it('shows the accuracy of both predictions', async () => {
+    renderWithProviders(<PredictionsPage />, {
+      responses: {
+        '/api/predictions/race': {
+          ...PREDICTION,
+          backtest: {
+            races: 5,
+            mean_abs_position_error: 2.34,
+            spearman_mean: null,
+            winner_hit_rate: 0.6,
+            podium_overlap: 0.5,
+          },
+        },
+        '/api/predictions/championship': {
+          ...CHAMPIONSHIP,
+          backtest: {
+            checkpoints: 12,
+            mean_abs_points_error: 14.26,
+            mean_abs_position_error: 1.84,
+            champion_hit_rate: 0.75,
+          },
+        },
+      },
+    })
+
+    expect(await screen.findByLabelText('Race accuracy')).toBeVisible()
+    expect(await screen.findByLabelText('Championship accuracy')).toBeVisible()
+  })
+
+  it('shows the unavailable message', async () => {
+    renderWithProviders(<PredictionsPage />, {
+      responses: { '/api/predictions/championship': CHAMPIONSHIP },
+    })
+
+    expect(await screen.findByText('No championship data yet.')).toBeVisible()
+  })
+
   it('explains how it works and its limits for each point', () => {
     renderWithProviders(<PredictionsPage />, {})
 
     const section = screen.getByRole('region', {
       name: 'How it works and limits',
     })
-    expect(section).toHaveTextContent('simple baselines')
+    expect(section).toHaveTextContent('simple statistical baselines')
     expect(section).toHaveTextContent('current regulation era')
-    expect(section).toHaveTextContent('no confidence score')
+    expect(section).toHaveTextContent('a percentage that would only look precise')
     expect(section).toHaveTextContent('Race check: past races are predicted again')
     expect(section).toHaveTextContent('only complete seasons are used')
     expect(section).toHaveTextContent('so it already knows about races that were cancelled later')

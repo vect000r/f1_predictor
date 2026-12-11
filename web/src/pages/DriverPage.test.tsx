@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router'
 import type { DriverDetail, StatusResponse } from '../api/types'
+import { readableTeamColor, teamColor } from '../lib/teamColors'
 import { renderWithProviders } from '../test/render'
 import DriverPage from './DriverPage'
 
@@ -45,15 +46,31 @@ function renderDriverPage(route: string, responses: Record<string, unknown> = {}
   )
 }
 
+function figures() {
+  return screen.getAllByRole('definition').map((figure) => figure.textContent)
+}
+
 describe('DriverPage', () => {
   it('shows the header with the details, the constructors in order and the standing', async () => {
     renderDriverPage('/drivers/driver_one', { [DRIVER_URL]: driverDetail() })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Given Family' })).toBeVisible()
-    expect(screen.getByRole('img', { name: 'Given Family' })).toHaveTextContent('GF')
-    expect(screen.getByText('ONE · #7 · Testish')).toBeVisible()
-    expect(screen.getByText('Team One → Team Two')).toBeVisible()
-    expect(screen.getByText('Championship: P2, 12.5 points, 1 win')).toBeVisible()
+    expect(screen.getByText('ONE')).toBeVisible()
+    expect(screen.getByText('7')).toBeVisible()
+    expect(screen.getByText('Testish · Team One → Team Two')).toBeVisible()
+    expect(figures()).toEqual(['P2', '12.5', '1'])
+  })
+
+  it('colours the number for the latest team of the season', async () => {
+    const constructors = [
+      { id: 'ferrari', name: 'Ferrari' },
+      { id: 'mercedes', name: 'Mercedes' },
+    ]
+    renderDriverPage('/drivers/driver_one', { [DRIVER_URL]: driverDetail({ constructors }) })
+
+    expect(await screen.findByText('7')).toHaveStyle({
+      color: readableTeamColor(teamColor('mercedes'), 140),
+    })
   })
 
   it('shows the results table for the season on the page', async () => {
@@ -89,13 +106,16 @@ describe('DriverPage', () => {
 
     expect(await screen.findByText('No championship standing yet.')).toBeVisible()
     expect(screen.queryByText(/·/)).toBeNull()
+    const header = screen.getByRole('heading', { level: 1 }).closest('header')
+    expect(header?.querySelectorAll('p')).toHaveLength(0)
   })
 
-  it('shows a dash for a standing without a position and pluralizes wins', async () => {
+  it('shows a dash for a standing without a position', async () => {
     const detail = driverDetail({ standing: { position: null, points: 0, wins: 3 } })
     renderDriverPage('/drivers/driver_one', { [DRIVER_URL]: detail })
 
-    expect(await screen.findByText('Championship: -, 0 points, 3 wins')).toBeVisible()
+    await screen.findByRole('heading', { name: 'Given Family' })
+    expect(figures()).toEqual(['-', '0', '3'])
   })
 
   it('uses the season from the URL', async () => {
@@ -104,7 +124,7 @@ describe('DriverPage', () => {
       '/api/seasons/2030/drivers/driver_one': detail,
     })
 
-    expect(await screen.findByText('ONE · #7 · Oldish')).toBeVisible()
+    expect(await screen.findByText(/^Oldish · /)).toBeVisible()
   })
 
   it('falls back to the status season when there is no standings season', async () => {

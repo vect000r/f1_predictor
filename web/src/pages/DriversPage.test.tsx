@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { ConstructorRef, DriverListEntry, DriverRef } from '../api/types'
+import { readableTeamColor, teamColor } from '../lib/teamColors'
 import { renderWithProviders } from '../test/render'
 import DriversPage from './DriversPage'
 
@@ -87,6 +88,25 @@ function cardFor(name: string) {
 }
 
 describe('DriversPage', () => {
+  it('colours each number with a readable version of the team colour', async () => {
+    const drivers = [
+      entry(
+        { id: 'dee_four', code: null, given_name: 'Dee', family_name: 'Four' },
+        44,
+        { id: 'mercedes', name: 'Mercedes' },
+        null,
+      ),
+    ]
+    renderWithProviders(<DriversPage />, {
+      route: `/?season=${URL_SEASON}`,
+      responses: { ...RESPONSES, [driversPath(URL_SEASON)]: { season: URL_SEASON, drivers } },
+    })
+
+    expect(await screen.findByText('44')).toHaveStyle({
+      color: readableTeamColor(teamColor('mercedes'), 32, true),
+    })
+  })
+
   it('shows a card per driver in API order, each linking to the driver page', async () => {
     renderDrivers()
 
@@ -97,16 +117,16 @@ describe('DriversPage', () => {
       DRIVERS.map(({ driver }) => `/drivers/${driver.id}?season=${STANDINGS_SEASON}`),
     )
     expect(links.map((link) => link.textContent)).toEqual([
-      'AOAnn OneONE · #7Team AP1 · 25 pts',
-      'BTBob Two12.5 pts',
-      'CTCat ThreeCAT · #3Team B',
+      '7Ann OneTeam AP1 · 25 pts',
+      'Bob Two12.5 pts',
+      '3Cat ThreeTeam B',
     ])
   })
 
   it.each([
-    ['Ann One', [/ONE · #7/, /Team A/, /P1 · 25 pts/], []],
-    ['Bob Two', [/12\.5 pts/], [/P\d/, /#/, /Team/]],
-    ['Cat Three', [/CAT · #3/, /Team B/], [/P\d/, /pts/]],
+    ['Ann One', [/^7/, /Team A/, /P1 · 25 pts/], []],
+    ['Bob Two', [/^Bob/, /12\.5 pts/], [/P\d/, /Team/]],
+    ['Cat Three', [/^3/, /Team B/], [/P\d/, /pts/]],
   ])('shows the right details on the card of %s', async (name, present, absent) => {
     renderDrivers()
 

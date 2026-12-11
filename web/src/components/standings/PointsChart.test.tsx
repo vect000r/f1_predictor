@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { cloneElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import type { DriverHistory, DriverStandingRow } from '../../api/types'
+import type { DriverHistory } from '../../api/types'
 import { renderWithProviders } from '../../test/render'
 import PointsChart from './PointsChart'
 
@@ -20,7 +20,6 @@ vi.mock('recharts', async (importOriginal) => {
 })
 
 const HISTORY_URL = '/api/seasons/2031/standings/drivers/history'
-const TEAM = { id: 'team_one', name: 'Team One' }
 const DRIVER_COUNT = 12
 
 function history(index: number): DriverHistory {
@@ -31,13 +30,6 @@ function history(index: number): DriverHistory {
 }
 
 const DRIVERS = Array.from({ length: DRIVER_COUNT }, (_, index) => history(index + 1))
-const STANDINGS: DriverStandingRow[] = DRIVERS.map(({ driver }, index) => ({
-  position: index + 1,
-  driver,
-  constructor: TEAM,
-  points: 0,
-  wins: 0,
-}))
 const RESPONSE = {
   season: 2031,
   rounds: [
@@ -48,7 +40,7 @@ const RESPONSE = {
 }
 
 function renderChart(response: unknown = RESPONSE) {
-  return renderWithProviders(<PointsChart season={2031} standings={STANDINGS} />, {
+  return renderWithProviders(<PointsChart season={2031} />, {
     responses: { [HISTORY_URL]: response },
   })
 }
@@ -69,6 +61,14 @@ describe('PointsChart', () => {
 
     expect(legendCodes()).toHaveLength(DRIVER_COUNT)
     expect(screen.getByText('D1')).toBeVisible()
+  })
+
+  it('lists the legend in championship order', async () => {
+    renderChart({ ...RESPONSE, drivers: [history(2), history(10), history(1)] })
+
+    await screen.findByRole('img', { name: 'Cumulative points by round' })
+
+    expect(legendCodes()).toEqual(['D10', 'D2', 'D1'])
   })
 
   it('offers no toggle when there are ten drivers or fewer', async () => {

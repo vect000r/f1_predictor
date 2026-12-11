@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -73,41 +73,37 @@ const IN_SEASON = {
 }
 
 describe('StandingsPage', () => {
-  it('shows the drivers table for the status season by default', async () => {
+  it('shows both tables for the status season', async () => {
     renderPage('/standings', IN_SEASON)
 
     expect(await screen.findByText('After round 4')).toBeVisible()
-    const row = screen.getByRole('row', { name: /Given Family/ })
-    expect(row).toHaveTextContent('1')
+    const drivers = screen.getByRole('table', { name: 'Driver standings' })
+    const row = within(drivers).getByRole('row', { name: /Given Family/ })
     expect(row).toHaveTextContent('Team One')
     expect(row).toHaveTextContent('12.5')
-    expect(row.querySelectorAll('td')[4]).toHaveTextContent('2')
-    expect(screen.getByRole('button', { name: 'Drivers' })).toHaveAttribute('aria-pressed', 'true')
+    expect(row.querySelectorAll('td')[3]).toHaveTextContent('2')
+    const constructors = screen.getByRole('table', { name: 'Constructor standings' })
+    expect(within(constructors).getByRole('row', { name: /Team One/ })).toHaveTextContent('30')
+    expect(screen.getByText('Points chart')).toBeVisible()
   })
 
-  it('switches to the constructors table and records the view in the URL', async () => {
+  it('puts the points chart above the tables', async () => {
     renderPage('/standings', IN_SEASON)
     await screen.findByText('After round 4')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Constructors' }))
+    const chart = screen.getByText('Points chart')
+    const [firstTable] = screen.getAllByRole('table')
 
-    expect(await screen.findByRole('row', { name: /Team One/ })).toHaveTextContent('30')
-    expect(screen.getByLabelText('location')).toHaveTextContent('view=constructors')
-    expect(screen.queryByRole('row', { name: /Given Family/ })).toBeNull()
+    expect(chart.compareDocumentPosition(firstTable)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
-  it('uses the season from the URL and keeps the view when the season changes', async () => {
-    const responses = {
-      ...IN_SEASON,
-      '/api/seasons/2030/standings/constructors': { ...CONSTRUCTOR_STANDINGS, season: 2030 },
-    }
-    renderPage('/standings?view=constructors', responses)
+  it('uses the season from the URL and records a change of season', async () => {
+    renderPage('/standings', IN_SEASON)
     await screen.findByText('After round 4')
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Season' }), '2030')
 
     expect(screen.getByLabelText('location')).toHaveTextContent('season=2030')
-    expect(screen.getByLabelText('location')).toHaveTextContent('view=constructors')
   })
 
   it('labels the status season as final standings in the off-season only', async () => {
@@ -115,6 +111,11 @@ describe('StandingsPage', () => {
       ...IN_SEASON,
       '/api/status': status({ phase: 'off_season' }),
       '/api/seasons/2030/standings/drivers': { ...DRIVER_STANDINGS, season: 2030, round: 22 },
+      '/api/seasons/2030/standings/constructors': {
+        ...CONSTRUCTOR_STANDINGS,
+        season: 2030,
+        round: 22,
+      },
     }
     const { unmount } = renderPage('/standings', responses)
     expect(await screen.findByText('Final standings')).toBeVisible()
@@ -151,23 +152,10 @@ describe('StandingsPage', () => {
     renderPage('/standings', IN_SEASON)
     await screen.findByText('After round 4')
 
-    expect(screen.getByRole('table').closest('.overflow-x-auto')).not.toBeNull()
+    const tables = screen.getAllByRole('table')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Constructors' }))
-    await screen.findByRole('row', { name: /Team One/ })
-
-    expect(screen.getByRole('table').closest('.overflow-x-auto')).not.toBeNull()
-  })
-
-  it('shows the points chart in the drivers view only', async () => {
-    renderPage('/standings', IN_SEASON)
-
-    expect(await screen.findByText('Points chart')).toBeVisible()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Constructors' }))
-
-    await screen.findByRole('row', { name: /Team One/ })
-    expect(screen.queryByText('Points chart')).not.toBeInTheDocument()
+    expect(tables).toHaveLength(2)
+    tables.forEach((table) => expect(table.closest('.overflow-x-auto')).not.toBeNull())
   })
 
   it('falls back to the status season for an oversized season in the URL', async () => {
