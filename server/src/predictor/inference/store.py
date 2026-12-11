@@ -22,6 +22,7 @@ from predictor.model.bundle import (
 logger = logging.getLogger(__name__)
 
 POINTER_NAME = "current.json"
+TITLE_ODDS_DIR = "title_odds"
 TAG_PATTERN = re.compile(r"model-[A-Za-z0-9._-]{1,100}")
 
 
@@ -80,6 +81,10 @@ class ModelStore:
         self._lock = threading.Lock()
         self._model: LoadedModel | None = None
         self._seen_pointer: tuple[int, int, int] | None = None
+
+    @property
+    def title_odds_dir(self) -> Path:
+        return self._model_dir / TITLE_ODDS_DIR
 
     def current(self) -> LoadedModel | None:
         with self._lock:
