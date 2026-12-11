@@ -30,7 +30,7 @@ export default function QualifyingTable({ rows }: QualifyingTableProps) {
                 <DriverAvatar driver={row.driver} size={28} />
                 {row.driver.given_name} {row.driver.family_name}
                 {row.driver.code && (
-                  <span className="text-[11px] font-semibold tracking-[0.2em]">
+                  <span className="hidden text-[11px] font-semibold tracking-[0.2em] sm:inline">
                     {row.driver.code}
                   </span>
                 )}

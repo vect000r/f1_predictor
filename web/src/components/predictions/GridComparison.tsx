@@ -97,7 +97,7 @@ function Diagram({ rows, completed }: { rows: GridRow[]; completed: boolean }) {
 
 function List({ rows, completed }: { rows: GridRow[]; completed: boolean }) {
   return (
-    <div className="md:sr-only">
+    <div className="md:sr-only [&_td]:!pr-2 [&_th]:!pr-2">
       <EditorialTable label="Predicted race order">
         <thead>
           <tr>

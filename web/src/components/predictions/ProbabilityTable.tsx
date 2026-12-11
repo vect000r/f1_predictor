@@ -8,6 +8,7 @@ import {
 import EditorialTable from '../editorial/EditorialTable'
 import SectionTitle from '../editorial/SectionTitle'
 import ProbabilityBar from './ProbabilityBar'
+import TeamMark from './TeamMark'
 
 const SORTS: [ProbabilitySort, string][] = [
   ['expected', 'Expected position'],
@@ -16,9 +17,9 @@ const SORTS: [ProbabilitySort, string][] = [
 ]
 const WIDE_ONLY = 'hidden md:table-cell'
 const NAME_CELL =
-  '!border-dotted !border-jet/40 !text-base !font-normal !normal-case !tracking-normal'
+  'w-44 !border-dotted !border-jet/40 !text-base !font-normal !normal-case !tracking-normal'
 const COMPACT_COLUMNS =
-  '[&_td]:!pr-1.5 [&_th]:!pr-1.5 [&_th]:!tracking-normal [&_td:last-child]:!pr-0 [&_th:last-child]:!pr-0'
+  '[&_td]:!pr-1.5 [&_th]:!pr-1.5 [&_th]:!tracking-normal [&_td:last-child]:!pr-0 [&_th:last-child]:!pr-0 md:[&_td]:!pr-6 md:[&_th]:!pr-6'
 const BUTTON_CLASS =
   'border border-jet px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] aria-pressed:bg-jet aria-pressed:text-paper'
 
@@ -28,11 +29,14 @@ function Row({ entry }: { entry: ProbabilityEntry }) {
   return (
     <Fragment>
       <tr>
-        <td className="font-display text-xl font-black">{entry.predicted_position}</td>
+        <td className="w-10 font-display text-3xl font-black text-pennred">{entry.predicted_position}</td>
         <th scope="row" className={NAME_CELL}>
-          {driver.family_name}
+          <span className="font-display text-lg font-bold">{driver.family_name}</span>
           {constructor && (
-            <span className="block text-[11px] uppercase">{constructor.name}</span>
+            <span className="flex items-center gap-1.5 text-[11px] uppercase">
+              <TeamMark constructorId={constructor.id} />
+              {constructor.name}
+            </span>
           )}
           {entry.low_data && <span className="block text-xs italic">low data</span>}
           <button
@@ -46,7 +50,7 @@ function Row({ entry }: { entry: ProbabilityEntry }) {
           </button>
         </th>
         <td>
-          <ProbabilityBar probability={entry.p_win} />
+          <ProbabilityBar probability={entry.p_win} accent />
         </td>
         <td>
           <ProbabilityBar probability={entry.p_podium} />
@@ -54,8 +58,8 @@ function Row({ entry }: { entry: ProbabilityEntry }) {
         <td className={WIDE_ONLY}>
           <ProbabilityBar probability={entry.p_points} />
         </td>
-        <td className={WIDE_ONLY}>{formatProbability(entry.p_dnf)}</td>
-        <td className={WIDE_ONLY}>{expected_position.toFixed(1)}</td>
+        <td className={`${WIDE_ONLY} font-semibold`}>{formatProbability(entry.p_dnf)}</td>
+        <td className={`${WIDE_ONLY} font-semibold`}>{expected_position.toFixed(1)}</td>
       </tr>
       {open && (
         <tr className="md:hidden">

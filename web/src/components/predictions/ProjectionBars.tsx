@@ -21,7 +21,7 @@ function width(share: number): string {
 function Bar({ row, isFinal }: { row: ProjectionRow; isFinal: boolean }) {
   const solid = isFinal ? row.projectedShare : row.currentShare
   return (
-    <div aria-hidden="true" className="relative h-3">
+    <div aria-hidden="true" className="relative h-4">
       <div
         data-bar="current"
         className="absolute inset-y-0 left-0 bg-jet"
@@ -46,7 +46,11 @@ function Odds({ entry }: { entry: ChampionshipPredictionEntry }) {
   if (p_title == null || points_p10 == null || points_p90 == null) return null
   return (
     <p className="pl-11 text-sm tabular-nums">
-      Title chance {formatProbability(p_title)} · 8 in 10 simulations end on{' '}
+      Title chance{' '}
+      <strong className="font-display text-lg font-black text-pennred">
+        {formatProbability(p_title)}
+      </strong>{' '}
+      · 8 in 10 simulations end on{' '}
       {formatPointsRange(points_p10, points_p90)} points
     </p>
   )

@@ -8,8 +8,8 @@ describe('ConstructorsOdds', () => {
     render(<ConstructorsOdds constructors={CONSTRUCTORS} isFinal={false} />)
 
     const [first, second] = screen.getAllByRole('listitem')
-    expect(first).toHaveTextContent('Red Team80%8 in 10 simulations end on 350–450 points')
-    expect(second).toHaveTextContent('Blue Team20%')
+    expect(first).toHaveTextContent('Red Team8 in 10 simulations end on 350–450 points80%')
+    expect(second).toHaveTextContent('Blue Team8 in 10 simulations end on 150–250 points20%')
   })
 
   it('shows the points scored once the season is over', () => {

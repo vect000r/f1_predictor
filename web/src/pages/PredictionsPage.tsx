@@ -45,7 +45,7 @@ function Opening({ prediction }: { prediction: RacePredictionResponse | undefine
   const reason = prediction?.state === 'unavailable' ? prediction.unavailable_reason : null
   const text = prediction && prediction.state !== 'unavailable' ? summary(prediction) : null
   return (
-    <header className="space-y-3 border-b-[3px] border-double border-jet pt-4 pb-6">
+    <header className="space-y-3 border-b-[3px] border-double border-jet pb-6">
       {label && <Kicker>{label}</Kicker>}
       <h1 className="font-display text-[44px] font-black leading-[0.95] tracking-[-0.03em] md:text-[76px]">
         Predictions
@@ -66,48 +66,50 @@ export default function PredictionsPage() {
   const probabilities = race ? toProbabilityEntries(race) : []
   const model = probabilities.length > 0 ? race?.model : null
   return (
-    <div>
+    <div className="space-y-10 md:space-y-12">
       <Opening prediction={race} />
-      <RuledColumns template="1.4fr 1fr">
-        <div className="space-y-12">
-          <Reveal>
-            <RacePredictionPanel />
+      <RuledColumns template="1.4fr 1fr" flush from="lg">
+        <Reveal>
+          <RacePredictionPanel />
+        </Reveal>
+        <div className="space-y-10">
+          <Reveal delay={STAGGER_SECONDS}>
+            <HowItWorks usesModel={Boolean(model)} />
           </Reveal>
-          {probabilities.length > 0 && (
-            <Reveal className="empty:hidden">
-              <ProbabilityTable entries={probabilities} />
-            </Reveal>
-          )}
           {model && (
             <Reveal className="empty:hidden">
               <ModelNote model={model} inSample={race?.in_sample ?? false} />
             </Reveal>
           )}
-          <Reveal className="empty:hidden">
-            <QualifyingOrder />
-          </Reveal>
-          <Reveal className="empty:hidden">
-            <TeammateBattles />
-          </Reveal>
-          <Reveal delay={STAGGER_SECONDS} className="empty:hidden">
-            <AccuracyFigures
-              race={race?.backtest ?? null}
-              championship={championship?.backtest ?? null}
-              calibration={race?.calibration}
-            />
-          </Reveal>
-          <Reveal delay={STAGGER_SECONDS * 2}>
-            <ChampionshipPanel />
-          </Reveal>
-          <Reveal className="empty:hidden">
-            <ConstructorsOdds
-              constructors={championship?.constructors ?? []}
-              isFinal={championship?.state === 'final'}
-            />
-          </Reveal>
         </div>
-        <Reveal delay={STAGGER_SECONDS * 3}>
-          <HowItWorks usesModel={Boolean(model)} />
+      </RuledColumns>
+      {probabilities.length > 0 && (
+        <Reveal className="empty:hidden">
+          <ProbabilityTable entries={probabilities} />
+        </Reveal>
+      )}
+      <Reveal className="empty:hidden">
+        <QualifyingOrder />
+      </Reveal>
+      <Reveal className="empty:hidden">
+        <TeammateBattles />
+      </Reveal>
+      <Reveal className="empty:hidden">
+        <AccuracyFigures
+          race={race?.backtest ?? null}
+          championship={championship?.backtest ?? null}
+          calibration={race?.calibration}
+        />
+      </Reveal>
+      <RuledColumns template="1.4fr 1fr" flush from="lg">
+        <Reveal>
+          <ChampionshipPanel />
+        </Reveal>
+        <Reveal delay={STAGGER_SECONDS} className="empty:hidden">
+          <ConstructorsOdds
+            constructors={championship?.constructors ?? []}
+            isFinal={championship?.state === 'final'}
+          />
         </Reveal>
       </RuledColumns>
     </div>

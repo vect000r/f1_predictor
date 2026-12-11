@@ -2,6 +2,7 @@ import type { ConstructorOutlook } from '../../api/types'
 import { formatPointsRange } from '../../lib/predictionViz'
 import SectionTitle from '../editorial/SectionTitle'
 import ProbabilityBar from './ProbabilityBar'
+import TeamMark from './TeamMark'
 
 interface ConstructorsOddsProps {
   constructors: ConstructorOutlook[]
@@ -20,15 +21,20 @@ export default function ConstructorsOdds({ constructors, isFinal }: Constructors
         {ordered.map((outlook) => (
           <li
             key={outlook.constructor.id}
-            className="space-y-1 border-b border-dotted border-jet/40 py-2"
+            className="space-y-1 border-b border-dotted border-jet/40 py-3"
           >
-            <p className="font-display font-bold">{outlook.constructor.name}</p>
-            <ProbabilityBar probability={outlook.p_title} />
-            <p className="text-sm tabular-nums">
-              {isFinal
-                ? `${Math.round(outlook.current_points)} points`
-                : `8 in 10 simulations end on ${formatPointsRange(outlook.points_p10, outlook.points_p90)} points`}
-            </p>
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="flex items-center gap-2 font-display font-bold">
+                <TeamMark constructorId={outlook.constructor.id} />
+                {outlook.constructor.name}
+              </p>
+              <p className="text-sm tabular-nums">
+                {isFinal
+                  ? `${Math.round(outlook.current_points)} points`
+                  : `8 in 10 simulations end on ${formatPointsRange(outlook.points_p10, outlook.points_p90)} points`}
+              </p>
+            </div>
+            <ProbabilityBar probability={outlook.p_title} accent />
           </li>
         ))}
       </ol>

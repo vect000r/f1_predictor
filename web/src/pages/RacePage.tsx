@@ -68,7 +68,7 @@ export default function RacePage() {
   if (isPending) return <Loading />
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-10 md:space-y-12">
       <Reveal>
         <header className="space-y-3 border-b-[3px] border-double border-jet pb-6">
           <Kicker>
