@@ -7,8 +7,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from predictor.logging_setup import configure_logging
+from predictor.ml import params
 from predictor.ml.backfill import run_backfill
+from predictor.ml.backtest import STEP_RACE, STEPS, run_backtest
 from predictor.ml.history_source import load_history
+from predictor.ml.report import build_report, write_report
+from predictor.ml.train import TrainConfig, train_final, write_models
 from predictor.model.features import FEATURE_NAMES, RACE_PRE, FeatureParams, build_matrix
 from predictor.settings import Settings, get_settings
 
@@ -45,14 +49,17 @@ def configure_features(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--mode", choices=sorted(FEATURE_NAMES), default=RACE_PRE)
 
 
+def feature_params(settings: Settings) -> FeatureParams:
+    return FeatureParams(settings.ml_era_start_years, settings.ml_form_half_life_races)
+
+
 def features(args: argparse.Namespace, settings: Settings) -> str:
     history = load_history(args.store)
     key = (args.season, args.round)
     target = next((race for race in history.races if race.key == key), None)
     if target is None:
         raise LookupError(f"race {args.season}/{args.round} is not in the store")
-    params = FeatureParams(settings.ml_era_start_years, settings.ml_form_half_life_races)
-    matrix = build_matrix(history, target, args.mode, params)
+    matrix = build_matrix(history, target, args.mode, feature_params(settings))
     output = io.StringIO()
     writer = csv.writer(output, lineterminator="\n")
     writer.writerow(["driver_id", *FEATURE_NAMES[args.mode]])
@@ -61,9 +68,52 @@ def features(args: argparse.Namespace, settings: Settings) -> str:
     return output.getvalue().rstrip("\n")
 
 
+def positive(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
+
+
+def configure_backtest(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--store", type=Path, default=DEFAULT_STORE)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--test-seasons", type=positive, default=params.DEFAULT_TEST_SEASONS)
+    parser.add_argument("--step", choices=STEPS, default=STEP_RACE)
+
+
+def backtest(args: argparse.Namespace, settings: Settings) -> str:
+    result = run_backtest(
+        load_history(args.store),
+        feature_params(settings),
+        settings.race_form_window,
+        args.test_seasons,
+        args.step,
+    )
+    report = build_report(result)
+    write_report(report, args.out)
+    races = {mode: len(scored) for mode, scored in result.races.items()}
+    verdict = "passed" if report["gate"]["passed"] else "failed"
+    return f"objective={report['objective']} gate={verdict} races={races}"
+
+
+def configure_train(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--store", type=Path, default=DEFAULT_STORE)
+    parser.add_argument("--out", type=Path, required=True)
+
+
+def train(args: argparse.Namespace, settings: Settings) -> str:
+    training = train_final(load_history(args.store), feature_params(settings), TrainConfig())
+    write_models(training, args.out)
+    iterations = {mode: ranker.iterations for mode, ranker in training.models.items()}
+    return f"objective={training.objective} iterations={iterations}"
+
+
 COMMANDS = {
     "backfill": Command("build the training history store", configure_backfill, backfill),
     "features": Command("print the feature matrix of one race", configure_features, features),
+    "backtest": Command("walk-forward backtest with the ship gate", configure_backtest, backtest),
+    "train": Command("train the final models", configure_train, train),
 }
 
 
