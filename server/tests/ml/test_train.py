@@ -19,7 +19,13 @@ from predictor.ml.train import (
     train_final,
     write_models,
 )
-from predictor.model.features import FEATURE_NAMES, FEATURE_SCHEMA_VERSION, RACE_POST
+from predictor.model.features import (
+    FEATURE_NAMES,
+    FEATURE_SCHEMA_VERSION,
+    QUALI,
+    RACE_POST,
+    RACE_PRE,
+)
 
 
 @pytest.fixture(scope="module")
@@ -41,11 +47,12 @@ def test_dataset_groups_match_the_races(groups):
     assert built.num_data() == sum(len(group.labels) for group in groups)
 
 
-def test_recent_races_weigh_more(groups):
-    weights = sample_weights(groups)
+@pytest.mark.parametrize(("mode", "half_life"), [(RACE_PRE, 12.0), (RACE_POST, 6.0), (QUALI, 6.0)])
+def test_recent_races_weigh_more(groups, mode, half_life):
+    weights = sample_weights(groups, mode)
 
     assert weights[-1] == 1.0
-    assert weights[0] == pytest.approx(0.5 ** (3 / params.WEIGHT_HALF_LIFE_SEASONS))
+    assert weights[0] == pytest.approx(0.5 ** (3 / half_life))
     assert np.all(np.diff(weights) >= 0)
 
 
