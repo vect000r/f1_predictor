@@ -10,7 +10,7 @@ describe('QualifyingOrder', () => {
       responses: { '/api/predictions/qualifying': QUALIFYING },
     })
 
-    expect(await screen.findByRole('listitem')).toHaveTextContent('1AlderPole 55%Top 10 99%')
+    expect(await screen.findByRole('listitem')).toHaveTextContent('1AlderRed TeamPole55%Top 1099%')
   })
 
   it('is hidden when the prediction is unavailable', async () => {

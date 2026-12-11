@@ -1,15 +1,20 @@
 import { formatProbability } from '../../lib/predictionViz'
 
-export default function ProbabilityBar({ probability }: { probability: number }) {
+interface ProbabilityBarProps {
+  probability: number
+  accent?: boolean
+}
+
+export default function ProbabilityBar({ probability, accent = false }: ProbabilityBarProps) {
   return (
-    <span className="flex flex-col gap-1 xl:flex-row xl:items-center xl:gap-2">
-      <span className="w-10 shrink-0 tabular-nums xl:text-right">
+    <span className="flex min-w-14 flex-col gap-1">
+      <span className={`font-semibold tabular-nums ${accent ? 'text-pennred' : ''}`}>
         {formatProbability(probability)}
       </span>
-      <span aria-hidden="true" className="h-2 w-10 shrink-0">
+      <span aria-hidden="true" className="block h-2 w-full bg-silver">
         <span
           data-bar="probability"
-          className="block h-full bg-jet"
+          className={`block h-full ${accent ? 'bg-pennred' : 'bg-jet'}`}
           style={{ width: `${probability * 100}%` }}
         />
       </span>

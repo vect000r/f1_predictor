@@ -14,7 +14,7 @@ const STAGGER_SECONDS = 0.2
 
 export default function AboutPage() {
   return (
-    <div className="space-y-8">
+    <div className="space-y-10 md:space-y-12">
       <header className="space-y-3 border-b-[3px] border-double border-jet pb-6">
         <Kicker>About</Kicker>
         <h1 className="text-[44px] font-black leading-[0.95] tracking-[-0.03em] md:text-[76px]">

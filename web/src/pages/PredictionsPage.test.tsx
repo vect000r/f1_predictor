@@ -254,4 +254,25 @@ describe('PredictionsPage', () => {
     expect(await screen.findByRole('alert')).toBeVisible()
     expect(screen.getByRole('heading', { level: 1, name: 'Predictions' })).toBeVisible()
   })
+
+  it('gives the chances, qualifying and accuracy the full content width', async () => {
+    renderWithProviders(<PredictionsPage />, {
+      responses: {
+        '/api/predictions/race': MODEL_RACE,
+        '/api/predictions/championship': MODEL_CHAMPIONSHIP,
+        '/api/predictions/qualifying': QUALIFYING,
+        '/api/predictions/teammates': TEAMMATES,
+      },
+    })
+
+    const howItWorks = await screen.findByRole('region', { name: 'How it works and limits' })
+    const columns = (element: HTMLElement) => element.closest('[style*="--columns"]')
+    expect(columns(howItWorks)).not.toBeNull()
+    for (const name of ['Race probabilities', 'Qualifying prediction', 'Teammate battles']) {
+      expect(columns(await screen.findByRole('region', { name }))).toBeNull()
+    }
+    expect(howItWorks.compareDocumentPosition(await screen.findByRole('region', { name: 'Race probabilities' }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
 })
