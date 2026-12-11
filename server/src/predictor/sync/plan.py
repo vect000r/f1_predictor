@@ -16,6 +16,7 @@ class TaskKind(StrEnum):
     SESSION_RESULTS = "session_results"
     STANDINGS = "standings"
     ROUND_CORRECTIONS = "round_corrections"
+    MODEL_REFRESH = "model_refresh"
 
 
 @dataclass(frozen=True)
@@ -59,6 +60,7 @@ KEY_TEMPLATES = {
     TaskKind.SESSION_RESULTS: "session:{season}:{round}:{session_kind}",
     TaskKind.STANDINGS: "standings:{season}:{round}",
     TaskKind.ROUND_CORRECTIONS: "corrections:{season}:{round}",
+    TaskKind.MODEL_REFRESH: "model:refresh",
 }
 COVERED_BY_FULL = (TaskKind.SESSION_RESULTS, TaskKind.STANDINGS, TaskKind.ROUND_CORRECTIONS)
 DEFAULT_POLICY = SyncPolicy()
@@ -91,6 +93,7 @@ def plan_tasks(
         *_session_tasks(now, races, states, durations, policy),
         *_correction_tasks(now, races, states, durations, policy),
         *_full_resync_tasks(now, races, states, policy),
+        *_model_tasks(now, states, policy),
     ]
     return _finalize(tasks)
 
@@ -198,6 +201,14 @@ def _full_resync_tasks(now, races, states, policy) -> list[SyncTask]:
     last_success = _state(states, task).last_success_at
     due = last_success is not None and now - last_success >= policy.full_resync_interval
     return [task] if due else []
+
+
+def _model_tasks(now, states, policy) -> list[SyncTask]:
+    interval = policy.model_refresh_interval
+    if interval is None:
+        return []
+    task = make_task(TaskKind.MODEL_REFRESH)
+    return [task] if _is_stale(_state(states, task), now, interval) else []
 
 
 def _finalize(tasks: list[SyncTask]) -> list[SyncTask]:

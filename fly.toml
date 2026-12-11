@@ -8,6 +8,7 @@ primary_region = "fra"
   DATABASE_URL = "sqlite:////data/app.db"
   SYNC_ENABLED = "true"
   LOG_LEVEL = "INFO"
+  MODEL_DIR = "/data/models"
 
 [[mounts]]
   source = "data"

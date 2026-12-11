@@ -14,6 +14,14 @@ class NextEvent(ApiModel):
     starts_at: datetime
 
 
+class ModelInfo(ApiModel):
+    tag: str
+    created_at: datetime
+    data_cutoff_season: int
+    data_cutoff_round: int
+    objective: str
+
+
 class Status(ApiModel):
     phase: Phase
     season: int | None
@@ -22,3 +30,4 @@ class Status(ApiModel):
     next_event: NextEvent | None
     last_sync_at: datetime | None
     last_sync_status: Literal["ok", "failed"] | None
+    model: ModelInfo | None
