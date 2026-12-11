@@ -1,3 +1,4 @@
+import shutil
 import tempfile
 import zipfile
 from collections.abc import Callable
@@ -7,9 +8,10 @@ from pathlib import Path
 
 import httpx
 
-from predictor.ml import store
+from predictor.ml import store, telemetry_store
 from predictor.ml.dump import create_dump_client, fetch_dump_info, obtain_dump
 from predictor.ml.dump_load import load_dump
+from predictor.ml.telemetry_backfill import TelemetryReport, run_telemetry_backfill
 from predictor.ml.topup import top_up
 from predictor.settings import Settings
 from predictor.sources.jolpica import create_jolpica_client
@@ -70,3 +72,20 @@ def run_backfill(
             engine.dispose()
         building.replace(store_path)
     return BackfillReport(seasons, races, entries, skipped, info.sha256)
+
+
+def run_backfill_with_telemetry(
+    settings: Settings,
+    store_path: Path,
+    build: Callable[[], BackfillReport],
+    telemetry: Callable[[Settings, Path], TelemetryReport] = run_telemetry_backfill,
+) -> tuple[BackfillReport, TelemetryReport]:
+    store_path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=store_path.parent) as workspace:
+        previous = Path(workspace) / "previous.sqlite"
+        if store_path.is_file():
+            shutil.copyfile(store_path, previous)
+        report = build()
+        if previous.is_file():
+            telemetry_store.carry_over(previous, store_path)
+    return report, telemetry(settings, store_path)

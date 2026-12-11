@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from predictor.logging_setup import configure_logging
-from predictor.ml.backfill import run_backfill
+from predictor.ml.backfill import run_backfill, run_backfill_with_telemetry
+from predictor.ml.telemetry_backfill import run_telemetry_backfill
 from predictor.settings import Settings, get_settings
 
 EXIT_OK = 0
@@ -24,18 +25,37 @@ def configure_backfill(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--store", type=Path, default=DEFAULT_STORE)
     parser.add_argument("--dump-cache", type=Path, help="keep and reuse the downloaded dump")
     parser.add_argument("--no-topup", action="store_true", help="skip the API top-up")
+    parser.add_argument("--with-telemetry", action="store_true", help="add OpenF1 aggregates")
 
 
 def backfill(args: argparse.Namespace, settings: Settings) -> str:
-    report = run_backfill(settings, args.store, args.dump_cache, not args.no_topup)
+    def build():
+        return run_backfill(settings, args.store, args.dump_cache, not args.no_topup)
+
+    if args.with_telemetry:
+        report, telemetry_report = run_backfill_with_telemetry(settings, args.store, build)
+        extra = f"\n{telemetry_report.summary()}"
+    else:
+        report, extra = build(), ""
     return (
         f"seasons={report.seasons} races={report.races} entries={report.entries} "
-        f"skipped={report.skipped} dump_sha256={report.dump_sha256[:12]}"
+        f"skipped={report.skipped} dump_sha256={report.dump_sha256[:12]}{extra}"
     )
+
+
+def configure_telemetry(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--store", type=Path, default=DEFAULT_STORE)
+    parser.add_argument("--season", type=int, help="only this season")
+    parser.add_argument("--refresh", action="store_true", help="fetch finished sessions again")
+
+
+def telemetry(args: argparse.Namespace, settings: Settings) -> str:
+    return run_telemetry_backfill(settings, args.store, args.season, args.refresh).summary()
 
 
 COMMANDS = {
     "backfill": Command("build the training history store", configure_backfill, backfill),
+    "telemetry": Command("add OpenF1 telemetry aggregates", configure_telemetry, telemetry),
 }
 
 
