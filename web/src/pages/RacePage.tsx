@@ -91,11 +91,15 @@ export default function RacePage() {
       <ResultSection title="Qualifying" isEmpty={race.results.qualifying.length === 0} delay={0.6}>
         <QualifyingTable rows={race.results.qualifying} />
       </ResultSection>
-      <PredictionVsActual season={season} round={round} />
-      <section>
-        <SectionTitle>Sessions</SectionTitle>
-        <SessionList sessions={race.sessions} />
-      </section>
+      <Reveal delay={0.8} className="empty:hidden">
+        <PredictionVsActual season={season} round={round} />
+      </Reveal>
+      <Reveal delay={1}>
+        <section>
+          <SectionTitle>Sessions</SectionTitle>
+          <SessionList sessions={race.sessions} />
+        </section>
+      </Reveal>
     </div>
   )
 }

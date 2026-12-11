@@ -1,10 +1,15 @@
 import { screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import type { ReactNode } from 'react'
+import { describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router'
 import type { QualifyingRow, RaceDetail, ResultRow } from '../api/types'
 import { formatDate, formatDateTime } from '../lib/format'
 import { renderWithProviders } from '../test/render'
 import RacePage from './RacePage'
+
+vi.mock('../components/motion/Reveal', () => ({
+  default: ({ children }: { children: ReactNode }) => <div data-testid="reveal">{children}</div>,
+}))
 
 const RACE_URL = '/api/seasons/2031/races/4'
 const QUALIFYING_START = '2031-03-15T05:00:00Z'
@@ -79,6 +84,14 @@ describe('RacePage', () => {
     expect(screen.getByText(`Round 4 · ${formatDate('2031-03-16')}`)).toBeVisible()
     expect(screen.getByText('Test Circuit, Testville, Testland')).toBeVisible()
     expect(screen.getByText('Completed')).toBeVisible()
+  })
+
+  it('reveals the sessions section like the result sections', async () => {
+    renderRacePage('/races/2031/4', { [RACE_URL]: raceDetail() })
+
+    const heading = await screen.findByRole('heading', { name: 'Sessions' })
+
+    expect(heading.closest('[data-testid="reveal"]')).not.toBeNull()
   })
 
   it('leaves out a missing locality or country', async () => {

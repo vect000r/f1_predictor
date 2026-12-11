@@ -93,7 +93,8 @@ describe('DriverPage', () => {
 
     expect(await screen.findByText('No championship standing yet.')).toBeVisible()
     expect(screen.queryByText(/·/)).toBeNull()
-    expect(screen.queryByText('7')).toBeNull()
+    const header = screen.getByRole('heading', { level: 1 }).closest('header')
+    expect(header?.querySelectorAll('p')).toHaveLength(0)
   })
 
   it('shows a dash for a standing without a position', async () => {
