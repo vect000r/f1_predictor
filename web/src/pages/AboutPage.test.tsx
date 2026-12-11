@@ -85,7 +85,8 @@ describe('AboutPage', () => {
     renderWithProviders(<AboutPage />)
 
     expect(screen.getByText(/the predicted finishing order is the qualifying order/)).toBeVisible()
-    expect(screen.getByText(/No confidence scores are shown/)).toBeVisible()
+    expect(screen.getByText(/We show how often the method has been wrong/)).toBeVisible()
+    expect(screen.getByText(/A machine-learning model is in the works/)).toBeVisible()
   })
 
   it('measures the race prediction on past races using only earlier data', () => {

@@ -22,14 +22,15 @@ export default function HowItWorks() {
       <ol className="space-y-4">
         <Step number={1}>
           <p>
-            Both predictions are simple baselines, not a machine-learning model. They only look at
-            results already stored for the current regulation era, so the amount of data is small.
+            Both predictions are simple statistical baselines for now; a machine-learning model is in
+            the works. They only look at results already stored for the current regulation era, so
+            the amount of data is small.
           </p>
         </Step>
         <Step number={2}>
           <p>
-            There is no confidence score, because a made-up one would mislead. Instead each
-            prediction shows how far off the same method has been in the past.
+            Rather than a percentage that would only look precise, each prediction shows how far off
+            the same method has been in past races.
           </p>
         </Step>
         <Step number={3}>
