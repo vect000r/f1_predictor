@@ -16,6 +16,19 @@ def test_recovers_a_known_temperature(temperature):
     assert fit_temperature(races) == pytest.approx(temperature, rel=0.1)
 
 
+def test_temperature_follows_the_front_of_the_field():
+    rng = np.random.default_rng(4)
+    races = []
+    for _ in range(400):
+        scores = rng.normal(0, 2, 10)
+        order = np.argsort(-(scores + 0.2 * rng.gumbel(size=10)))
+        order[3:] = rng.permutation(order[3:])
+        races.append(scores[order])
+
+    assert fit_temperature(races, depth=3) < 0.5 * fit_temperature(races, depth=10)
+    assert fit_temperature(races) == fit_temperature(races, depth=3)
+
+
 def test_temperature_needs_a_finishing_order():
     with pytest.raises(ValueError, match="finishing order"):
         fit_temperature([np.array([1.0])])

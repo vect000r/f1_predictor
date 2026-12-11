@@ -8,10 +8,10 @@ from datetime import UTC, datetime
 import pytest
 
 from ml.synthetic import CONFIG, SEASONS, seasons, write_report, write_store
-from model.factories import PARAMS, race
+from model.factories import PARAMS, quali, race
 from predictor.inference.releases import extract_bundle, verify_files
 from predictor.inference.store import load_bundle
-from predictor.ml.export import LICENCE, current_git_sha, export_bundle
+from predictor.ml.export import LICENCE, current_git_sha, data_cutoff, export_bundle
 from predictor.ml.history_source import load_history
 from predictor.ml.train import train_final, write_models
 from predictor.model.bundle import MODEL_NAMES, read_manifest
@@ -114,6 +114,16 @@ def test_data_cutoff_is_the_latest_race_with_results(exported):
         SEASONS[-1],
         6,
     )
+
+
+def test_data_cutoff_skips_a_race_that_only_has_qualifying(tmp_path):
+    past = seasons()
+    upcoming = race(SEASONS[-1], 7)
+    entry = quali(upcoming, "d1", "t1", 1)
+    store_path = tmp_path / "history.sqlite"
+    write_store(store_path, History.of([*past.races, upcoming], [*past.entries, entry]))
+
+    assert data_cutoff(store_path)["round"] == 6
 
 
 def test_history_keeps_only_history_and_telemetry_tables(exported, tmp_path):

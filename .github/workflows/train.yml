@@ -40,8 +40,9 @@ jobs:
             https://api.jolpi.ca/data/dumps/download/ | jq --exit-status --raw-output '.delayed_dumps.csv.file_hash')
           echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
           echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-      - name: Cache dump
-        uses: actions/cache@v6.1.0
+      - name: Restore dump
+        id: dump
+        uses: actions/cache/restore@v6.1.0
         with:
           path: server/var/ml/dump
           key: dump-${{ steps.metadata.outputs.sha256 }}
@@ -65,6 +66,12 @@ jobs:
           if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then
             exit "$code"
           fi
+      - name: Save dump
+        if: ${{ always() && steps.dump.outputs.cache-hit != 'true' && hashFiles('server/var/ml/dump/*.zip') != '' }}
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: server/var/ml/dump
+          key: dump-${{ steps.metadata.outputs.sha256 }}
       - name: Save telemetry store
         if: ${{ always() && steps.pipeline.outcome == 'success' && steps.telemetry.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6.1.0
