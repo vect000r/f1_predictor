@@ -46,6 +46,14 @@ describe('AccuracyFigures', () => {
     expect(screen.queryByRole('blockquote')).toBeNull()
   })
 
+  it('shows how the probabilities have been checked', () => {
+    const calibration = { brier_win: 0.0412, brier_podium: 0.09, log_loss_win: 0.15, races: 40 }
+    render(<AccuracyFigures race={null} championship={null} calibration={calibration} />)
+
+    expect(screen.getByText('Probabilities checked on 40 past races.')).toBeVisible()
+    expect(figures('Probability accuracy')).toEqual([expect.stringMatching(/^0/)])
+  })
+
   it('renders nothing without any backtest', () => {
     const { container } = render(<AccuracyFigures race={null} championship={null} />)
 

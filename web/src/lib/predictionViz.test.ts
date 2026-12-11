@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { ChampionshipPredictionEntry, RacePredictionEntry } from '../api/types'
-import { formatDelta, toGridRows, toProjectionRows } from './predictionViz'
+import { MODEL_RACE } from '../test/predictions'
+import {
+  formatDelta,
+  formatProbability,
+  toGridRows,
+  toProbabilityEntries,
+  toProjectionRows,
+} from './predictionViz'
 
 function driver(id: string) {
   return { id, code: null, given_name: 'Given', family_name: id }
@@ -110,5 +117,26 @@ describe('toProjectionRows', () => {
 
   it('returns nothing for no entries', () => {
     expect(toProjectionRows([])).toEqual([])
+  })
+})
+
+describe('probabilities', () => {
+  it.each([
+    [0, '<1%'],
+    [0.009, '<1%'],
+    [0.01, '1%'],
+    [0.344, '34%'],
+    [1, '100%'],
+  ])('formats %s as %s', (value, text) => {
+    expect(formatProbability(value)).toBe(text)
+  })
+
+  it('are used only with a model basis and complete numbers', () => {
+    const { entries } = MODEL_RACE
+    const incomplete = [{ ...entries[0], p_win: null }, entries[1]]
+
+    expect(toProbabilityEntries(MODEL_RACE)).toHaveLength(2)
+    expect(toProbabilityEntries({ basis: 'form', entries })).toEqual([])
+    expect(toProbabilityEntries({ basis: 'model_pre_qualifying', entries: incomplete })).toEqual([])
   })
 })

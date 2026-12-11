@@ -195,6 +195,27 @@ export interface RacePredictionEntry {
   driver: DriverRef
   constructor: ConstructorRef | null
   actual_position: number | null
+  p_win?: number | null
+  p_podium?: number | null
+  p_points?: number | null
+  p_dnf?: number | null
+  expected_position?: number | null
+  low_data?: boolean | null
+}
+
+export interface ModelInfo {
+  tag: string
+  created_at: string
+  data_cutoff_season: number
+  data_cutoff_round: number
+  objective: string
+}
+
+export interface Calibration {
+  brier_win: number
+  brier_podium: number
+  log_loss_win: number
+  races: number
 }
 
 export interface RaceBacktest {
@@ -211,9 +232,48 @@ export interface RacePredictionResponse {
   race_name: string | null
   state: 'upcoming' | 'completed' | 'unavailable'
   unavailable_reason: 'no_races' | 'insufficient_data' | null
-  basis: 'qualifying' | 'form' | null
+  basis: 'qualifying' | 'form' | 'model_pre_qualifying' | 'model_post_qualifying' | null
   entries: RacePredictionEntry[]
   backtest: RaceBacktest | null
+  model?: ModelInfo | null
+  calibration?: Calibration | null
+  in_sample?: boolean
+}
+
+interface ModelRaceResponse {
+  season: number | null
+  round: number | null
+  race_name: string | null
+  state: 'upcoming' | 'completed' | 'unavailable'
+  unavailable_reason: 'no_model' | 'no_races' | 'insufficient_data' | null
+  model: ModelInfo | null
+}
+
+export interface QualifyingEntry {
+  predicted_position: number
+  driver: DriverRef
+  constructor: ConstructorRef
+  p_pole: number
+  p_top10: number
+  expected_position: number
+  low_data: boolean
+  actual_position: number | null
+}
+
+export interface QualifyingPredictionResponse extends ModelRaceResponse {
+  entries: QualifyingEntry[]
+}
+
+export interface TeammateBattle {
+  constructor: ConstructorRef
+  drivers: [DriverRef, DriverRef]
+  p_a_ahead: number
+  quali_p_a_ahead: number
+  season_h2h: { a: number; b: number }
+}
+
+export interface TeammatesResponse extends ModelRaceResponse {
+  teams: TeammateBattle[]
 }
 
 export interface ChampionshipPredictionEntry {
@@ -222,6 +282,20 @@ export interface ChampionshipPredictionEntry {
   current_points: number
   projected_points: number
   points_per_race: number
+  p_title?: number | null
+  p_top3?: number | null
+  expected_points?: number | null
+  points_p10?: number | null
+  points_p90?: number | null
+}
+
+export interface ConstructorOutlook {
+  constructor: ConstructorRef
+  current_points: number
+  expected_points: number
+  p_title: number
+  points_p10: number
+  points_p90: number
 }
 
 export interface ChampionshipBacktest {
@@ -240,4 +314,6 @@ export interface ChampionshipPredictionResponse {
   remaining_sprints: number
   entries: ChampionshipPredictionEntry[]
   backtest: ChampionshipBacktest | null
+  basis?: 'model' | 'v1'
+  constructors?: ConstructorOutlook[]
 }

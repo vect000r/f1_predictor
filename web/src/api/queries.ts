@@ -7,12 +7,14 @@ import type {
   DriverDetail,
   DriverStandingsResponse,
   DriversResponse,
+  QualifyingPredictionResponse,
   RaceDetail,
   RacePredictionResponse,
   ScheduleResponse,
   SeasonsResponse,
   StandingsHistoryResponse,
   StatusResponse,
+  TeammatesResponse,
 } from './types'
 
 const STALE_TIME_MS = 5 * 60 * 1000
@@ -120,12 +122,29 @@ export function useDriver(year: number | undefined, driverId: string | undefined
   )
 }
 
-export function useRacePrediction(params: { season?: number; round?: number } = {}) {
-  return useApiQuery<RacePredictionResponse>(
-    ['predictions', 'race', params.season, params.round],
-    withQuery('/api/predictions/race', params),
+interface RaceParams {
+  season?: number
+  round?: number
+}
+
+function useRaceEndpoint<T>(endpoint: string, params: RaceParams) {
+  return useApiQuery<T>(
+    ['predictions', endpoint, params.season, params.round],
+    withQuery(`/api/predictions/${endpoint}`, { ...params }),
     isOptionalPositiveInteger(params.season) && isOptionalPositiveInteger(params.round),
   )
+}
+
+export function useRacePrediction(params: RaceParams = {}) {
+  return useRaceEndpoint<RacePredictionResponse>('race', params)
+}
+
+export function useQualifyingPrediction(params: RaceParams = {}) {
+  return useRaceEndpoint<QualifyingPredictionResponse>('qualifying', params)
+}
+
+export function useTeammates(params: RaceParams = {}) {
+  return useRaceEndpoint<TeammatesResponse>('teammates', params)
 }
 
 export function useChampionshipPrediction(season?: number) {

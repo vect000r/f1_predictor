@@ -85,7 +85,8 @@ describe('AboutPage', () => {
     renderWithProviders(<AboutPage />)
 
     expect(screen.getByText(/the predicted finishing order is the qualifying order/)).toBeVisible()
-    expect(screen.getByText(/We show how often the method has been wrong/)).toBeVisible()
+    expect(screen.getByText(/They are estimates, not certainties/)).toBeVisible()
+    expect(screen.queryByText(/confidence percentage/)).toBeNull()
     expect(screen.getByText(/A machine-learning model is in the works/)).toBeVisible()
   })
 

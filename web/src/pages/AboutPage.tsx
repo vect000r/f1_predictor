@@ -76,8 +76,7 @@ export default function AboutPage() {
               dataset is small and the errors can be large. A machine-learning model is in the works.
             </p>
             <PullQuote>
-              We show how often the method has been wrong, not a confidence percentage it cannot back
-              up.
+              Percentages are calibrated against past races. They are estimates, not certainties.
             </PullQuote>
           </AboutSection>
         </div>

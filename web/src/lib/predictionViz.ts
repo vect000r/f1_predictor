@@ -1,7 +1,13 @@
-import type { ChampionshipPredictionEntry, RacePredictionEntry } from '../api/types'
+import type {
+  ChampionshipPredictionEntry,
+  RacePredictionEntry,
+  RacePredictionResponse,
+} from '../api/types'
 
 const BIG_MISS_PLACES = 5
 const MINUS_SIGN = '−'
+const PERCENT = 100
+const SMALLEST_SHOWN_PROBABILITY = 0.01
 
 export interface GridRow {
   entry: RacePredictionEntry
@@ -59,4 +65,56 @@ export function toProjectionRows(entries: ChampionshipPredictionEntry[]): Projec
       currentShare: share(entry.current_points),
       projectedShare: share(entry.projected_points),
     }))
+}
+
+export interface ProbabilityEntry extends RacePredictionEntry {
+  p_win: number
+  p_podium: number
+  p_points: number
+  p_dnf: number
+  expected_position: number
+}
+
+function isProbabilityEntry(entry: RacePredictionEntry): entry is ProbabilityEntry {
+  return [
+    entry.p_win,
+    entry.p_podium,
+    entry.p_points,
+    entry.p_dnf,
+    entry.expected_position,
+  ].every((value) => typeof value === 'number')
+}
+
+export function toProbabilityEntries({
+  basis,
+  entries,
+}: Pick<RacePredictionResponse, 'basis' | 'entries'>): ProbabilityEntry[] {
+  if (!basis?.startsWith('model') || !entries.every(isProbabilityEntry)) return []
+  return entries.filter(isProbabilityEntry)
+}
+
+export type ProbabilitySort = 'expected' | 'win' | 'podium'
+
+export function sortByProbability(
+  entries: ProbabilityEntry[],
+  sort: ProbabilitySort,
+): ProbabilityEntry[] {
+  const byPosition = (a: ProbabilityEntry, b: ProbabilityEntry) =>
+    a.predicted_position - b.predicted_position
+  const compare = {
+    expected: byPosition,
+    win: (a: ProbabilityEntry, b: ProbabilityEntry) => b.p_win - a.p_win || byPosition(a, b),
+    podium: (a: ProbabilityEntry, b: ProbabilityEntry) =>
+      b.p_podium - a.p_podium || byPosition(a, b),
+  }
+  return [...entries].sort(compare[sort])
+}
+
+export function formatProbability(probability: number): string {
+  if (probability < SMALLEST_SHOWN_PROBABILITY) return '<1%'
+  return `${Math.round(probability * PERCENT)}%`
+}
+
+export function formatPointsRange(low: number, high: number): string {
+  return `${Math.round(low)}–${Math.round(high)}`
 }

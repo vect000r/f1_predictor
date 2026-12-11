@@ -6,13 +6,21 @@ import RuledColumns from '../components/editorial/RuledColumns'
 import Reveal from '../components/motion/Reveal'
 import AccuracyFigures from '../components/predictions/AccuracyFigures'
 import ChampionshipPanel from '../components/predictions/ChampionshipPanel'
+import ConstructorsOdds from '../components/predictions/ConstructorsOdds'
 import HowItWorks from '../components/predictions/HowItWorks'
+import ModelNote from '../components/predictions/ModelNote'
+import ProbabilityTable from '../components/predictions/ProbabilityTable'
+import QualifyingOrder from '../components/predictions/QualifyingOrder'
 import RacePredictionPanel from '../components/predictions/RacePredictionPanel'
+import TeammateBattles from '../components/predictions/TeammateBattles'
+import { toProbabilityEntries } from '../lib/predictionViz'
 
 const STAGGER_SECONDS = 0.2
 const BASIS_TEXT = {
   qualifying: 'the qualifying order',
   form: 'recent form (average finishing position over recent races)',
+  model_pre_qualifying: 'the model, before qualifying',
+  model_post_qualifying: 'the model, with the qualifying order',
 } as const
 const UNAVAILABLE_TEXT = {
   no_races: 'No race data yet.',
@@ -55,6 +63,8 @@ function Opening({ prediction }: { prediction: RacePredictionResponse | undefine
 export default function PredictionsPage() {
   const race = useRacePrediction().data
   const championship = useChampionshipPrediction().data
+  const probabilities = race ? toProbabilityEntries(race) : []
+  const model = probabilities.length > 0 ? race?.model : null
   return (
     <div>
       <Opening prediction={race} />
@@ -63,18 +73,41 @@ export default function PredictionsPage() {
           <Reveal>
             <RacePredictionPanel />
           </Reveal>
+          {probabilities.length > 0 && (
+            <Reveal className="empty:hidden">
+              <ProbabilityTable entries={probabilities} />
+            </Reveal>
+          )}
+          {model && (
+            <Reveal className="empty:hidden">
+              <ModelNote model={model} inSample={race?.in_sample ?? false} />
+            </Reveal>
+          )}
+          <Reveal className="empty:hidden">
+            <QualifyingOrder />
+          </Reveal>
+          <Reveal className="empty:hidden">
+            <TeammateBattles />
+          </Reveal>
           <Reveal delay={STAGGER_SECONDS} className="empty:hidden">
             <AccuracyFigures
               race={race?.backtest ?? null}
               championship={championship?.backtest ?? null}
+              calibration={race?.calibration}
             />
           </Reveal>
           <Reveal delay={STAGGER_SECONDS * 2}>
             <ChampionshipPanel />
           </Reveal>
+          <Reveal className="empty:hidden">
+            <ConstructorsOdds
+              constructors={championship?.constructors ?? []}
+              isFinal={championship?.state === 'final'}
+            />
+          </Reveal>
         </div>
         <Reveal delay={STAGGER_SECONDS * 3}>
-          <HowItWorks />
+          <HowItWorks usesModel={Boolean(model)} />
         </Reveal>
       </RuledColumns>
     </div>
