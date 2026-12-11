@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { colorForHue, constructorColor, fnv1a } from './colors'
+import { chartLineStyle, colorForHue, constructorColor, fnv1a } from './colors'
 
 function luminanceOf(background: string): number {
   const [hue, saturation, lightness] = background.match(/[\d.]+/g)!.map(Number)
@@ -65,5 +65,22 @@ describe('constructorColor', () => {
 
   it('builds constructor colours from the hue helper', () => {
     expect(constructorColor('red_bull')).toEqual(colorForHue(fnv1a('red_bull') % 360))
+  })
+})
+
+describe('chartLineStyle', () => {
+  it('gives the four leading lines their own style and the rest thin silver', () => {
+    expect([0, 1, 2, 3].map((rank) => chartLineStyle(rank).color)).toEqual([
+      'var(--color-pennred)',
+      'var(--color-jet)',
+      'var(--color-jasper)',
+      'var(--color-jet)',
+    ])
+    expect(chartLineStyle(3).dashArray).toBe('6 4')
+    expect(chartLineStyle(4)).toEqual({
+      color: 'var(--color-silver)',
+      width: 1,
+      dashArray: undefined,
+    })
   })
 })

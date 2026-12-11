@@ -1,6 +1,7 @@
 import type { ConstructorStandingRow } from '../../api/types'
-import { constructorColor } from '../../lib/colors'
 import { formatPoints } from '../../lib/format'
+import EditorialTable from '../editorial/EditorialTable'
+import Stat from '../motion/Stat'
 
 const NO_VALUE = '-'
 
@@ -10,44 +11,31 @@ interface ConstructorStandingsTableProps {
 
 export default function ConstructorStandingsTable({ standings }: ConstructorStandingsTableProps) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left">
-        <thead>
-          <tr className="border-b border-jet/20">
-            <th scope="col" className="p-2">
-              Pos
-            </th>
-            <th scope="col" className="p-2">
-              Constructor
-            </th>
-            <th scope="col" className="p-2 text-right">
-              Points
-            </th>
-            <th scope="col" className="p-2 text-right">
-              Wins
-            </th>
+    <EditorialTable label="Constructor standings">
+      <thead>
+        <tr>
+          <th scope="col">Pos</th>
+          <th scope="col">Constructor</th>
+          <th scope="col" className="text-right">Points</th>
+          <th scope="col" className="text-right">Wins</th>
+        </tr>
+      </thead>
+      <tbody>
+        {standings.map(({ position, constructor, points, wins }, index) => (
+          <tr key={constructor.id}>
+            <td className="font-display text-xl font-black text-pennred">{position ?? NO_VALUE}</td>
+            <td className="font-display font-bold">{constructor.name}</td>
+            <td className="text-right font-semibold">
+              {index === 0 ? (
+                <Stat value={points} decimals={Number.isInteger(points) ? 0 : 1} />
+              ) : (
+                formatPoints(points)
+              )}
+            </td>
+            <td className="text-right">{wins}</td>
           </tr>
-        </thead>
-        <tbody>
-          {standings.map(({ position, constructor, points, wins }) => (
-            <tr key={constructor.id} className="border-b border-jet/10">
-              <td className="p-2">{position ?? NO_VALUE}</td>
-              <td className="p-2">
-                <span className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="inline-block h-4 w-4 rounded-full"
-                    style={{ backgroundColor: constructorColor(constructor.id).background }}
-                  />
-                  {constructor.name}
-                </span>
-              </td>
-              <td className="p-2 text-right">{formatPoints(points)}</td>
-              <td className="p-2 text-right">{wins}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </EditorialTable>
   )
 }
