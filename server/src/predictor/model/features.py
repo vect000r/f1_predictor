@@ -1,15 +1,24 @@
 import math
 from collections import defaultdict, deque
-from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
 from predictor.model import records
 from predictor.model.eras import era_of
-from predictor.model.records import Entry, History, RaceInfo
+from predictor.model.records import (
+    NO_TELEMETRY,
+    Entry,
+    History,
+    RaceInfo,
+    SessionAggregate,
+    Telemetry,
+)
+from predictor.model.telemetry import LONG_RUN_MIN_LAPS, PRACTICE_SESSIONS
 
-FEATURE_SCHEMA_VERSION = 1
+FEATURE_SCHEMA_VERSION = 2
+LONG_RUN_MAD_CLIP = 3
 
 RACE_PRE = "race_pre"
 RACE_POST = "race_post"
@@ -36,6 +45,18 @@ CIRCUIT_FEATURES = (
     "circuit_overtaking_difficulty",
 )
 SEASON_FEATURES = ("championship_position",)
+SECTOR_COLUMNS = {"sector_1_rank": "s1_ms", "sector_2_rank": "s2_ms", "sector_3_rank": "s3_ms"}
+PRACTICE_FEATURES = (
+    "long_run_rank",
+    "long_run_gap_pct",
+    "degradation_rank",
+    "practice_gap_pct",
+    "speed_trap_rank",
+    *SECTOR_COLUMNS,
+    "track_temp_c",
+    "practice_rain_share",
+)
+WET_FEATURES = ("wet_form",)
 QUALIFIED_FEATURES = (
     "quali_position",
     "quali_gap_pct",
@@ -52,6 +73,8 @@ PRE_FEATURES = (
     *TEAM_FEATURES,
     *CIRCUIT_FEATURES,
     *SEASON_FEATURES,
+    *PRACTICE_FEATURES,
+    *WET_FEATURES,
 )
 FEATURE_NAMES = {
     RACE_PRE: PRE_FEATURES,
@@ -124,6 +147,7 @@ class DriverState:
     teammate_gap: Mean = field(default_factory=Mean)
     finish_duels: Mean = field(default_factory=Mean)
     quali_duels: Mean = field(default_factory=Mean)
+    wet_duels: Mean = field(default_factory=Mean)
     starts: int = 0
     team_starts: defaultdict[str, int] = field(default_factory=lambda: defaultdict(int))
 
@@ -234,6 +258,143 @@ def smallest(values: Sequence[float]) -> float:
     return min((value for value in values if not math.isnan(value)), default=NAN)
 
 
+def known(value: float | None) -> bool:
+    return value is not None and not math.isnan(value)
+
+
+def clip_to_spread(values: Mapping[str, float]) -> dict[str, float]:
+    if not values:
+        return {}
+    middle = float(np.median(list(values.values())))
+    spread = float(np.median([abs(value - middle) for value in values.values()]))
+    if not spread:
+        return dict(values)
+    reach = LONG_RUN_MAD_CLIP * spread
+    return {
+        driver_id: min(max(value, middle - reach), middle + reach)
+        for driver_id, value in values.items()
+    }
+
+
+def clip_long_runs(rows: Sequence[SessionAggregate]) -> list[SessionAggregate]:
+    long_enough = [row for row in rows if row.long_run_laps >= LONG_RUN_MIN_LAPS]
+    clipped = {
+        name: clip_to_spread(
+            {
+                row.driver_id: getattr(row, name)
+                for row in long_enough
+                if getattr(row, name) is not None
+            }
+        )
+        for name in ("long_run_pace_ms", "long_run_deg_ms")
+    }
+    return [
+        replace(row, **{name: values.get(row.driver_id) for name, values in clipped.items()})
+        for row in rows
+    ]
+
+
+def by_session(rows: Sequence[SessionAggregate]) -> dict[str, list[SessionAggregate]]:
+    sessions: defaultdict[str, list[SessionAggregate]] = defaultdict(list)
+    for row in rows:
+        sessions[row.session_type].append(row)
+    return sessions
+
+
+def best_of(
+    rows: Sequence[SessionAggregate],
+    value: Callable[[SessionAggregate], float | None],
+    pick: Callable[[float, float], float] = min,
+) -> dict[str, float]:
+    best: dict[str, float] = {}
+    for row in rows:
+        found = value(row)
+        if known(found):
+            best[row.driver_id] = pick(best.get(row.driver_id, found), found)
+    return best
+
+
+def ranks(
+    values: Mapping[str, float], entrants: Collection[str], highest_first: bool = False
+) -> dict[str, float]:
+    sign = -1 if highest_first else 1
+    field_values = {
+        driver_id: sign * value for driver_id, value in values.items() if driver_id in entrants
+    }
+    return {
+        driver_id: 1.0 + sum(other < value for other in field_values.values())
+        for driver_id, value in field_values.items()
+    }
+
+
+def long_run_averages(
+    sessions: Sequence[Sequence[SessionAggregate]],
+) -> tuple[dict[str, float], dict[str, float]]:
+    gaps: defaultdict[str, Mean] = defaultdict(Mean)
+    wear: defaultdict[str, Mean] = defaultdict(Mean)
+    for rows in sessions:
+        clipped = clip_long_runs(rows)
+        reference = min((row.best_lap_ms for row in rows if row.best_lap_ms), default=None)
+        paces = [row.long_run_pace_ms for row in clipped if row.long_run_pace_ms is not None]
+        for row in clipped:
+            if reference and row.long_run_pace_ms is not None:
+                gaps[row.driver_id].add((row.long_run_pace_ms - min(paces)) / reference * 100)
+            if row.long_run_deg_ms is not None:
+                wear[row.driver_id].add(row.long_run_deg_ms)
+    return (
+        {driver_id: mean.value for driver_id, mean in gaps.items()},
+        {driver_id: mean.value for driver_id, mean in wear.items()},
+    )
+
+
+def average(values: Sequence[float | None]) -> float:
+    present = [value for value in values if known(value)]
+    return sum(present) / len(present) if present else NAN
+
+
+def practice_features(
+    telemetry: Telemetry, entrants: Collection[str], mode: str
+) -> dict[str, dict[str, float]]:
+    sessions = by_session(telemetry.sessions)
+    practice = [sessions[name] for name in PRACTICE_SESSIONS if name in sessions]
+    rows = [row for session in practice for row in session]
+    gaps, wear = long_run_averages(practice)
+    lap_gaps: dict[str, float] = {}
+    for session in practice:
+        fastest = min((row.best_lap_ms for row in session if row.best_lap_ms), default=None)
+        for row in session:
+            gap = gap_pct(row.best_lap_ms, fastest)
+            if known(gap):
+                lap_gaps[row.driver_id] = min(lap_gaps.get(row.driver_id, gap), gap)
+    values = {
+        "long_run_rank": ranks(gaps, entrants),
+        "long_run_gap_pct": gaps,
+        "degradation_rank": ranks(wear, entrants),
+        "practice_gap_pct": lap_gaps,
+        "speed_trap_rank": ranks(
+            best_of(rows, lambda row: row.speed_trap_kph, max), entrants, highest_first=True
+        ),
+    }
+    qualifying = sessions.get(records.QUALIFYING, []) if mode == RACE_POST else []
+    for name, column in SECTOR_COLUMNS.items():
+        times = best_of(qualifying, lambda row, column=column: getattr(row, column))
+        times = times or best_of(rows, lambda row, column=column: getattr(row, column))
+        values[name] = ranks(times, entrants)
+    weather = [report for report in telemetry.weather if report.session_type in PRACTICE_SESSIONS]
+    shared = {
+        "track_temp_c": average([report.track_temp_c for report in weather]),
+        "practice_rain_share": average([report.rainfall_share for report in weather]),
+    }
+    return {
+        driver_id: {name: found.get(driver_id, NAN) for name, found in values.items()} | shared
+        for driver_id in entrants
+    }
+
+
+def was_wet_race(telemetry: Telemetry) -> bool:
+    return any(report.wet and report.session_type == records.RACE for report in telemetry.weather)
+
+
 class FeatureState:
     def __init__(self, params: FeatureParams) -> None:
         self._params = params
@@ -247,11 +408,14 @@ class FeatureState:
         self._standings: dict[str, tuple[float, int]] = {}
         self._latest_entrants: dict[str, str] = {}
 
-    def add(self, race: RaceInfo, entries: Sequence[Entry]) -> None:
+    def add(
+        self, race: RaceInfo, entries: Sequence[Entry], telemetry: Telemetry = NO_TELEMETRY
+    ) -> None:
         if not entries:
             return
         weekend = Weekend.of(entries)
         constructors = weekend.constructors()
+        wet = was_wet_race(telemetry)
         teams: defaultdict[str, list[str]] = defaultdict(list)
         for driver_id, constructor_id in constructors.items():
             teams[constructor_id].append(driver_id)
@@ -262,11 +426,19 @@ class FeatureState:
             for driver_id in drivers:
                 mates = [other for other in drivers if other != driver_id]
                 self._add_driver(driver_id, constructor_id, weekend, mates, team)
+                if wet:
+                    self._add_wet_duels(driver_id, weekend, mates)
                 self._add_circuit(race.circuit_id, constructor_id, weekend.race.get(driver_id))
         self._add_standings(race.season, weekend, constructors)
         self._latest_entrants = constructors
 
-    def matrix(self, target: RaceInfo, entries: Sequence[Entry], mode: str) -> FeatureMatrix:
+    def matrix(
+        self,
+        target: RaceInfo,
+        entries: Sequence[Entry],
+        mode: str,
+        telemetry: Telemetry = NO_TELEMETRY,
+    ) -> FeatureMatrix:
         names = FEATURE_NAMES[mode]
         weekend = Weekend.of(entries)
         entrants = {
@@ -274,12 +446,14 @@ class FeatureState:
         } or self._latest_entrants
         driver_ids = tuple(sorted(entrants))
         positions = self._championship_positions(target.season)
+        practice = practice_features(telemetry, driver_ids, mode)
         rows = []
         low_data = []
         for driver_id in driver_ids:
             constructor_id = entrants[driver_id]
             values = self._history_features(driver_id, constructor_id, target)
             values["championship_position"] = positions.get(driver_id, NAN)
+            values |= practice[driver_id]
             if mode == RACE_POST:
                 mates = [
                     other
@@ -338,6 +512,11 @@ class FeatureState:
             driver.starts += 1
             driver.team_starts[constructor_id] += 1
 
+    def _add_wet_duels(self, driver_id: str, weekend: Weekend, mates: Sequence[str]) -> None:
+        for mate in mates:
+            if beats := finish_duel(weekend.race.get(driver_id), weekend.race.get(mate)):
+                self._drivers[driver_id].wet_duels.add(float(beats > 0), self._decay)
+
     def _add_circuit(self, circuit_id: str, constructor_id: str, entry: Entry | None) -> None:
         finish = finish_position(entry)
         if math.isnan(finish):
@@ -389,6 +568,7 @@ class FeatureState:
             "teammate_quali_gap_pct": driver.teammate_gap.value,
             "teammate_finish_share": driver.finish_duels.value,
             "teammate_quali_share": driver.quali_duels.value,
+            "wet_form": driver.wet_duels.value,
             "career_starts": float(starts),
             "team_starts": float(team_starts),
             "is_rookie": float(rookie),
@@ -428,8 +608,10 @@ def build_matrix(
     for race in history.races:
         if race.key >= target.key:
             break
-        state.add(race, history.entries_for(race.key))
-    return state.matrix(target, history.entries_for(target.key), mode)
+        state.add(race, history.entries_for(race.key), history.telemetry_for(race.key))
+    return state.matrix(
+        target, history.entries_for(target.key), mode, history.telemetry_for(target.key)
+    )
 
 
 def build_all(
@@ -438,5 +620,6 @@ def build_all(
     state = FeatureState(params)
     for race in history.races:
         entries = history.entries_for(race.key)
-        yield race, state.matrix(race, entries, mode)
-        state.add(race, entries)
+        telemetry = history.telemetry_for(race.key)
+        yield race, state.matrix(race, entries, mode, telemetry)
+        state.add(race, entries, telemetry)

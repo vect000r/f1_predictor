@@ -11,6 +11,12 @@ class SyncPolicy:
     checkpoint_offsets: tuple[timedelta, ...] = (timedelta(hours=1), timedelta(hours=3))
     next_day_hour_utc: int = 6
     session_window: timedelta = timedelta(hours=72)
+    practice_leads: tuple[timedelta, ...] = (
+        timedelta(hours=28),
+        timedelta(hours=24),
+        timedelta(hours=4),
+    )
+    sprint_practice_lead: timedelta = timedelta(hours=5)
     missing_retry_interval: timedelta = timedelta(hours=1)
     in_season_schedule_refresh: timedelta = timedelta(hours=24)
     off_season_schedule_refresh: timedelta = timedelta(days=7)
@@ -24,6 +30,8 @@ class SyncPolicy:
         intervals = (
             *self.checkpoint_offsets,
             self.session_window,
+            *self.practice_leads,
+            self.sprint_practice_lead,
             self.missing_retry_interval,
             self.in_season_schedule_refresh,
             self.off_season_schedule_refresh,

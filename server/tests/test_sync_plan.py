@@ -151,7 +151,8 @@ def test_qualifying_alone_has_no_standings_task():
 
     tasks = plan(RACE_END, [upcoming])
 
-    assert keys(tasks) == ["session:2031:1:qualifying"]
+    assert keys(tasks, TaskKind.SESSION_RESULTS) == ["session:2031:1:qualifying"]
+    assert keys(tasks, TaskKind.STANDINGS) == []
 
 
 @pytest.mark.parametrize(
@@ -260,6 +261,7 @@ def test_tasks_are_ordered_by_kind_then_season_and_round():
         "session:2033:1:race",
         "standings:2033:1",
         "corrections:2033:1",
+        "telemetry:2033:1:race",
     ]
 
 

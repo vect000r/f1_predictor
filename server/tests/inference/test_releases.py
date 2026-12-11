@@ -73,7 +73,7 @@ def test_installs_the_newest_release_and_sends_no_token(github, settings):
 @pytest.mark.parametrize(
     "newer",
     [
-        {"bundle": build_bundle(feature_schema=2)},
+        {"bundle": build_bundle(feature_schema=999)},
         {"bundle": build_bundle(format=2)},
         {"draft": True},
         {"prerelease": True},

@@ -117,7 +117,7 @@ class Replay:
         while self._next < len(races) and races[self._next].key < key:
             race = races[self._next]
             entries = self._history.entries_for(race.key)
-            self._state.add(race, entries)
+            self._state.add(race, entries, self._history.telemetry_for(race.key))
             self._latest = entries or self._latest
             self._next += 1
         return self._state, {entry.driver_id: entry.constructor_id for entry in self._latest}
@@ -160,13 +160,16 @@ def race_field(context: Context, target: RaceInfo, mode: str | None = None) -> F
     if mode is None:
         mode = RACE_POST if qualified else RACE_PRE
         entries = provisional_grid(entries)
-    matrix = state.matrix(target, entries, mode)
+    telemetry = context.history.telemetry_for(target.key)
+    matrix = state.matrix(target, entries, mode, telemetry)
     if not matrix.driver_ids:
         return None
     if mode == QUALI:
         p_dnf = np.zeros(len(matrix.driver_ids))
     else:
-        reliability = matrix if mode == RACE_PRE else state.matrix(target, entries, RACE_PRE)
+        reliability = (
+            matrix if mode == RACE_PRE else state.matrix(target, entries, RACE_PRE, telemetry)
+        )
         p_dnf = dnf_probabilities(context.model, reliability.X)
     return Field(
         mode,

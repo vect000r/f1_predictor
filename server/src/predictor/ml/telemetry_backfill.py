@@ -14,8 +14,11 @@ from predictor.model import telemetry
 from predictor.settings import Settings
 from predictor.sources.openf1 import (
     OpenF1Client,
+    OpenF1Lap,
+    OpenF1RaceControl,
     OpenF1Session,
-    OpenF1SessionType,
+    OpenF1Stint,
+    OpenF1Weather,
     create_openf1_client,
 )
 
@@ -23,10 +26,6 @@ OPENF1_FIRST_SEASON = 2023
 SETTLE_TIME = timedelta(minutes=30)
 DAYS_FROM_SESSION_TO_RACE = range(-1, 5)
 PROGRESS_EVERY = 50
-PRACTICE_TYPES = frozenset(
-    {OpenF1SessionType.PRACTICE_1, OpenF1SessionType.PRACTICE_2, OpenF1SessionType.PRACTICE_3}
-)
-QUALIFYING_TYPES = frozenset({OpenF1SessionType.QUALIFYING, OpenF1SessionType.SPRINT_QUALIFYING})
 
 
 @dataclass
@@ -98,39 +97,28 @@ class TelemetryBackfill:
     def sessions(self, season: int) -> list[OpenF1Session]:
         return self.fetch(self._client.sessions, season)
 
+    def laps(self, session_key: int) -> list[OpenF1Lap]:
+        return self.fetch(self._client.laps, session_key)
+
+    def stints(self, session_key: int) -> list[OpenF1Stint]:
+        return self.fetch(self._client.stints, session_key)
+
+    def weather(self, session_key: int) -> list[OpenF1Weather]:
+        return self.fetch(self._client.weather, session_key)
+
+    def race_control(self, session_key: int) -> list[OpenF1RaceControl]:
+        return self.fetch(self._client.race_control, session_key)
+
     def aggregate(
         self, connection: Connection, session: OpenF1Session, round_number: int
     ) -> dict[Any, list[dict[str, Any]]]:
-        key, kind = session.session_key, session.session_type
-        if kind in PRACTICE_TYPES:
-            return self._practice(connection, session, round_number)
-        if kind in QUALIFYING_TYPES:
-            return self._qualifying(connection, session, round_number)
-        summary = telemetry.weather_summary(
-            self.fetch(self._client.weather, key), self.fetch(self._client.stints, key)
-        )
-        rows = [{"session_key": key, **asdict(summary)}] if summary else []
-        return {telemetry_store.weather: rows}
-
-    def _practice(
-        self, connection: Connection, session: OpenF1Session, round_number: int
-    ) -> dict[Any, list[dict[str, Any]]]:
         key = session.session_key
-        laps = self.fetch(self._client.laps, key)
-        stints = self.fetch(self._client.stints, key)
-        periods = telemetry.interruptions(self.fetch(self._client.race_control, key))
-        paces = telemetry.stint_paces(laps, stints, periods)
-        runs = telemetry.long_runs(paces)
-        ids = self._driver_ids(connection, session, round_number, runs)
+        found = telemetry.session_aggregates(self, key, session.session_type.value)
+        ids = self._driver_ids(connection, session, round_number, found.drivers)
         return {
             telemetry_store.driver_session: [
-                {
-                    "session_key": key,
-                    "driver_id": ids[number],
-                    "long_run_pace_ms": run.pace_ms,
-                    "long_run_deg_ms": run.deg_ms,
-                }
-                for number, run in runs.items()
+                {"session_key": key, "driver_id": ids[number], **asdict(values)}
+                for number, values in found.drivers.items()
                 if number in ids
             ],
             telemetry_store.stint_pace: [
@@ -141,26 +129,15 @@ class TelemetryBackfill:
                     "laps": pace.laps,
                     "intercept_ms": pace.intercept_ms,
                     "slope_ms_per_lap": pace.slope_ms_per_lap,
+                    "tyre_age_start": pace.tyre_age_start,
+                    "tyre_age_end": pace.tyre_age_end,
                 }
-                for pace in paces
+                for pace in found.stints
                 if pace.driver_number in ids
             ],
-        }
-
-    def _qualifying(
-        self, connection: Connection, session: OpenF1Session, round_number: int
-    ) -> dict[Any, list[dict[str, Any]]]:
-        key = session.session_key
-        laps = self.fetch(self._client.laps, key)
-        periods = telemetry.interruptions(self.fetch(self._client.race_control, key))
-        best = telemetry.best_times(laps, periods)
-        ids = self._driver_ids(connection, session, round_number, best)
-        return {
-            telemetry_store.driver_session: [
-                {"session_key": key, "driver_id": ids[number], **asdict(times)}
-                for number, times in best.items()
-                if number in ids
-            ]
+            telemetry_store.weather: (
+                [{"session_key": key, **asdict(found.weather)}] if found.weather else []
+            ),
         }
 
     def _driver_ids(
