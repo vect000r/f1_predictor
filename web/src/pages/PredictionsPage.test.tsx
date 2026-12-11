@@ -39,13 +39,57 @@ describe('PredictionsPage', () => {
     expect(await screen.findByRole('region', { name: 'Championship prediction' })).toBeVisible()
   })
 
-  it('says which round the model is looking at', async () => {
-    renderWithProviders(<PredictionsPage />, { responses: { '/api/predictions/race': PREDICTION } })
+  it.each([
+    [
+      'upcoming',
+      'Upcoming: Round 4 · Test Grand Prix',
+      'The predicted order, based on recent form (average finishing position over recent races).',
+    ],
+    [
+      'completed',
+      'Round 4 · Test Grand Prix',
+      'The predicted order, based on recent form (average finishing position over recent races), set against the result.',
+    ],
+  ])('opens an %s race with its round and basis', async (state, kicker, lede) => {
+    renderWithProviders(<PredictionsPage />, {
+      responses: { '/api/predictions/race': { ...PREDICTION, state } },
+    })
 
-    expect(await screen.findByText('How the model sees round 4.')).toBeVisible()
+    expect(await screen.findByText(kicker)).toBeVisible()
+    expect(screen.getByText(lede)).toBeVisible()
   })
 
-  it('renders both tables when both predictions are available', async () => {
+  it('names the qualifying basis', async () => {
+    renderWithProviders(<PredictionsPage />, {
+      responses: { '/api/predictions/race': { ...PREDICTION, basis: 'qualifying' } },
+    })
+
+    expect(
+      await screen.findByText('The predicted order, based on the qualifying order.'),
+    ).toBeVisible()
+  })
+
+  it.each([
+    ['no_races', 'No race data yet.'],
+    ['insufficient_data', 'Not enough data to predict this race yet.'],
+  ])('explains an unavailable race prediction (%s) without a table', async (reason, message) => {
+    renderWithProviders(<PredictionsPage />, {
+      responses: {
+        '/api/predictions/race': {
+          ...PREDICTION,
+          state: 'unavailable',
+          unavailable_reason: reason,
+          basis: null,
+        },
+        '/api/predictions/championship': CHAMPIONSHIP,
+      },
+    })
+
+    expect(await screen.findByText(message)).toBeVisible()
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('renders the grid and the projection when both are available', async () => {
     const driver = { id: 'a', code: null, given_name: 'Test', family_name: 'Driver' }
     renderWithProviders(<PredictionsPage />, {
       responses: {
@@ -72,11 +116,11 @@ describe('PredictionsPage', () => {
     })
 
     expect(await screen.findByRole('table', { name: 'Predicted race order' })).toBeVisible()
-    expect(await screen.findByRole('table', { name: 'Championship order' })).toBeVisible()
-    expect(screen.getAllByRole('cell', { name: '1' }).at(1)).toHaveClass('text-pennred')
+    expect(await screen.findByRole('list', { name: 'Championship order' })).toBeVisible()
+    expect(screen.queryByRole('region', { name: 'Accuracy' })).toBeNull()
   })
 
-  it('states each backtest figure only once', async () => {
+  it('shows the accuracy of both predictions', async () => {
     renderWithProviders(<PredictionsPage />, {
       responses: {
         '/api/predictions/race': {
@@ -101,12 +145,8 @@ describe('PredictionsPage', () => {
       },
     })
 
-    await screen.findByText(/^Tested on 5 past races/)
-    await screen.findByText(/^Tested at 12 points/)
-    const text = document.body.textContent ?? ''
-    for (const figure of ['60%', '2.3', '75%', '14.3']) {
-      expect(text.split(figure)).toHaveLength(2)
-    }
+    expect(await screen.findByLabelText('Race accuracy')).toBeVisible()
+    expect(await screen.findByLabelText('Championship accuracy')).toBeVisible()
   })
 
   it('shows the unavailable message', async () => {

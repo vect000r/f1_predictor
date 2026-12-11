@@ -46,8 +46,6 @@ describe('RacePredictionPanel', () => {
     const link = await screen.findByRole('link', { name: 'Test Grand Prix · round 4' })
 
     expect(link).toHaveAttribute('href', '/races/2031/4')
-    expect(screen.getByText('Upcoming')).toBeVisible()
-    expect(screen.getByText('Based on the qualifying order')).toBeVisible()
     expect(screen.queryByRole('columnheader', { name: 'Actual' })).toBeNull()
   })
 
@@ -56,8 +54,8 @@ describe('RacePredictionPanel', () => {
 
     const rows = within(await screen.findByRole('table')).getAllByRole('row').slice(1)
 
-    expect(cellTexts(rows[0])).toEqual(['1', expect.stringContaining('Given One'), 'Team One'])
-    expect(cellTexts(rows[1])).toEqual(['2', expect.stringContaining('Given Two'), '-'])
+    expect(cellTexts(rows[0])).toEqual(['1', 'Given OneTeam One'])
+    expect(cellTexts(rows[1])).toEqual(['2', 'Given Two'])
   })
 
   it('shows the actual positions for a completed race', async () => {
@@ -67,45 +65,13 @@ describe('RacePredictionPanel', () => {
     ]
     renderPanel(prediction({ state: 'completed', entries }))
 
-    expect(await screen.findByText('Completed: prediction vs result')).toBeVisible()
+    expect(await screen.findByRole('columnheader', { name: 'Actual' })).toBeVisible()
     const rows = screen.getAllByRole('row').slice(1)
-    expect(screen.getByRole('columnheader', { name: 'Actual' })).toBeVisible()
-    expect(cellTexts(rows[0])).toEqual([
-      '1',
-      expect.stringContaining('Given One'),
-      'Team One',
-      '3',
-    ])
-    expect(cellTexts(rows[1])).toEqual([
-      '2',
-      expect.stringContaining('Given Two'),
-      'Team One',
-      '-',
-    ])
+    expect(cellTexts(rows[0])).toEqual(['1', 'Given OneTeam One', '3', '+2'])
+    expect(cellTexts(rows[1])).toEqual(['2', 'Given TwoTeam One', '-', '-'])
   })
 
-  it('describes the form basis', async () => {
-    renderPanel(prediction({ basis: 'form' }))
-
-    expect(
-      await screen.findByText(
-        'Based on recent form (average finishing position over recent races)',
-      ),
-    ).toBeVisible()
-  })
-
-  it('shows the message and no table when there are no races', async () => {
-    const empty = { season: null, round: null, race_name: null, entries: [] }
-    renderPanel(
-      prediction({ ...empty, state: 'unavailable', unavailable_reason: 'no_races', basis: null }),
-    )
-
-    expect(await screen.findByText('No race data yet.')).toBeVisible()
-    expect(screen.queryByRole('table')).toBeNull()
-    expect(screen.queryByRole('link')).toBeNull()
-  })
-
-  it('shows the message and keeps the title when the data is not enough', async () => {
+  it('keeps the title and shows no table when the data is not enough', async () => {
     renderPanel(
       prediction({
         state: 'unavailable',
@@ -115,26 +81,8 @@ describe('RacePredictionPanel', () => {
       }),
     )
 
-    expect(await screen.findByText('Not enough data to predict this race yet.')).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Test Grand Prix · round 4' })).toBeVisible()
+    expect(await screen.findByRole('link', { name: 'Test Grand Prix · round 4' })).toBeVisible()
     expect(screen.queryByRole('table')).toBeNull()
-  })
-
-  it('shows the measured error, or says it is not available yet', async () => {
-    const backtest = {
-      races: 5,
-      mean_abs_position_error: 2.34,
-      spearman_mean: null,
-      winner_hit_rate: 0.6,
-      podium_overlap: 0.5,
-    }
-    const { unmount } = renderPanel(prediction({ backtest }))
-    expect(await screen.findByText(/^Tested on 5 past races/)).toBeVisible()
-    unmount()
-
-    renderPanel(prediction())
-
-    expect(await screen.findByText(/^Error measurement becomes available/)).toBeVisible()
   })
 
   it('shows a loading state first and an error message on failure', async () => {

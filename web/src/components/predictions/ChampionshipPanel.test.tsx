@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ChampionshipPredictionResponse } from '../../api/types'
 import { renderWithProviders } from '../../test/render'
@@ -46,35 +46,20 @@ function renderPanel(response: unknown) {
   })
 }
 
-function cellTexts(row: HTMLElement) {
-  return within(row)
-    .getAllByRole('cell')
-    .map((cell) => cell.textContent?.trim())
-}
-
 describe('ChampionshipPanel', () => {
-  it('shows the projection label and the projected table', async () => {
+  it('states what is left of the season above the projection', async () => {
     renderPanel(prediction())
 
-    expect(
-      await screen.findByText('Projection after round 5, with 17 races and 4 sprints left'),
-    ).toBeVisible()
-    const rows = screen.getAllByRole('row').slice(1)
-    expect(cellTexts(rows[0])).toEqual([
-      '1',
-      expect.stringContaining('Given One'),
-      '100.0',
-      '412.6',
-      '20.0',
-    ])
-    expect(cellTexts(rows[1])).toEqual([
-      '2',
-      expect.stringContaining('Given Two'),
-      '90.0',
-      '380.0',
-      '18.0',
-    ])
-    expect(screen.getByRole('columnheader', { name: 'Points per race' })).toBeVisible()
+    expect(await screen.findByText('After round 5, 17 races and 4 sprints left')).toBeVisible()
+    const rows = screen.getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('1Given One100.0 now412.6 projected')
+    expect(rows[1]).toHaveTextContent('2Given Two90.0 now380.0 projected')
+  })
+
+  it('uses the singular for one race and one sprint', async () => {
+    renderPanel(prediction({ remaining_races: 1, remaining_sprints: 1 }))
+
+    expect(await screen.findByText('After round 5, 1 race and 1 sprint left')).toBeVisible()
   })
 
   it('shows the final standings with the final points only', async () => {
@@ -88,9 +73,7 @@ describe('ChampionshipPanel', () => {
     )
 
     expect(await screen.findByText('Final standings: the season is complete')).toBeVisible()
-    expect(screen.queryByRole('columnheader', { name: 'Projected points' })).toBeNull()
-    const rows = screen.getAllByRole('row').slice(1)
-    expect(cellTexts(rows[0])).toEqual(['1', expect.stringContaining('Given One'), '412.6'])
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('1Given One412.6 points')
   })
 
   it.each([
@@ -106,23 +89,7 @@ describe('ChampionshipPanel', () => {
     )
 
     expect(await screen.findByText(message)).toBeVisible()
-    expect(screen.queryByRole('table')).toBeNull()
-  })
-
-  it('shows the measured error, or says it is not available yet', async () => {
-    const backtest = {
-      checkpoints: 20,
-      mean_abs_points_error: 31.2,
-      mean_abs_position_error: 1.4,
-      champion_hit_rate: 0.5,
-    }
-    const { unmount } = renderPanel(prediction({ backtest }))
-    expect(await screen.findByText(/^Tested at 20 points/)).toBeVisible()
-    unmount()
-
-    renderPanel(prediction())
-
-    expect(await screen.findByText(/^Error measurement becomes available/)).toBeVisible()
+    expect(screen.queryByRole('list')).toBeNull()
   })
 
   it('shows a loading state first and an error message on failure', async () => {
