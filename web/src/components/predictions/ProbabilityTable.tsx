@@ -17,6 +17,8 @@ const SORTS: [ProbabilitySort, string][] = [
 const WIDE_ONLY = 'hidden md:table-cell'
 const NAME_CELL =
   '!border-dotted !border-jet/40 !text-base !font-normal !normal-case !tracking-normal'
+const COMPACT_COLUMNS =
+  '[&_td]:!pr-1.5 [&_th]:!pr-1.5 [&_th]:!tracking-normal [&_td:last-child]:!pr-0 [&_th:last-child]:!pr-0'
 const BUTTON_CLASS =
   'border border-jet px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] aria-pressed:bg-jet aria-pressed:text-paper'
 
@@ -30,7 +32,7 @@ function Row({ entry }: { entry: ProbabilityEntry }) {
         <th scope="row" className={NAME_CELL}>
           {driver.family_name}
           {constructor && (
-            <span className="block text-[11px] uppercase tracking-[0.2em]">{constructor.name}</span>
+            <span className="block text-[11px] uppercase">{constructor.name}</span>
           )}
           {entry.low_data && <span className="block text-xs italic">low data</span>}
           <button
@@ -85,32 +87,34 @@ export default function ProbabilityTable({ entries }: { entries: ProbabilityEntr
           </button>
         ))}
       </div>
-      <EditorialTable label="Race probabilities">
-        <thead>
-          <tr>
-            <th scope="col" aria-label="Predicted position">
-              Pred.
-            </th>
-            <th scope="col">Driver</th>
-            <th scope="col">Win</th>
-            <th scope="col">Podium</th>
-            <th scope="col" className={WIDE_ONLY}>
-              Points
-            </th>
-            <th scope="col" className={WIDE_ONLY}>
-              DNF
-            </th>
-            <th scope="col" className={WIDE_ONLY} aria-label="Expected position">
-              Exp.
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortByProbability(entries, sort).map((entry) => (
-            <Row key={entry.driver.id} entry={entry} />
-          ))}
-        </tbody>
-      </EditorialTable>
+      <div className={COMPACT_COLUMNS}>
+        <EditorialTable label="Race probabilities">
+          <thead>
+            <tr>
+              <th scope="col" aria-label="Predicted position">
+                Pred.
+              </th>
+              <th scope="col">Driver</th>
+              <th scope="col">Win</th>
+              <th scope="col">Podium</th>
+              <th scope="col" className={WIDE_ONLY}>
+                Points
+              </th>
+              <th scope="col" className={WIDE_ONLY}>
+                DNF
+              </th>
+              <th scope="col" className={WIDE_ONLY} aria-label="Expected position">
+                Exp.
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {sortByProbability(entries, sort).map((entry) => (
+              <Row key={entry.driver.id} entry={entry} />
+            ))}
+          </tbody>
+        </EditorialTable>
+      </div>
     </section>
   )
 }
