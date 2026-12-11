@@ -2,6 +2,8 @@ Data licence notice
 
 Files under server/tests/fixtures/, and any other committed file that contains data from Jolpica-F1 or OpenF1, are licensed under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence (CC BY-NC-SA 4.0), not under the MIT licence that covers the code in this repository.
 
+ShareAlike: if you adapt these files or derive new data files from them, you must share the result under the same licence (CC BY-NC-SA 4.0: attribution, non-commercial, ShareAlike).
+
 Credit: the data comes from Jolpica-F1 (https://github.com/jolpica/jolpica-f1) and OpenF1 (https://openf1.org). Please credit both sources when you use this data, and keep any reuse non-commercial.
 
 The licence text is at https://creativecommons.org/licenses/by-nc-sa/4.0/ and the full legal code is at https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode. This notice does not copy the legal code.
