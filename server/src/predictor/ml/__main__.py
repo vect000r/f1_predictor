@@ -1,4 +1,6 @@
 import argparse
+import csv
+import io
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -6,6 +8,8 @@ from pathlib import Path
 
 from predictor.logging_setup import configure_logging
 from predictor.ml.backfill import run_backfill
+from predictor.ml.history_source import load_history
+from predictor.model.features import FEATURE_NAMES, RACE_PRE, FeatureParams, build_matrix
 from predictor.settings import Settings, get_settings
 
 EXIT_OK = 0
@@ -34,8 +38,32 @@ def backfill(args: argparse.Namespace, settings: Settings) -> str:
     )
 
 
+def configure_features(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--store", type=Path, default=DEFAULT_STORE)
+    parser.add_argument("--season", type=int, required=True)
+    parser.add_argument("--round", type=int, required=True)
+    parser.add_argument("--mode", choices=sorted(FEATURE_NAMES), default=RACE_PRE)
+
+
+def features(args: argparse.Namespace, settings: Settings) -> str:
+    history = load_history(args.store)
+    key = (args.season, args.round)
+    target = next((race for race in history.races if race.key == key), None)
+    if target is None:
+        raise LookupError(f"race {args.season}/{args.round} is not in the store")
+    params = FeatureParams(settings.ml_era_start_years, settings.ml_form_half_life_races)
+    matrix = build_matrix(history, target, args.mode, params)
+    output = io.StringIO()
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(["driver_id", *FEATURE_NAMES[args.mode]])
+    for driver_id, row in zip(matrix.driver_ids, matrix.X, strict=True):
+        writer.writerow([driver_id, *(f"{value:g}" for value in row)])
+    return output.getvalue().rstrip("\n")
+
+
 COMMANDS = {
     "backfill": Command("build the training history store", configure_backfill, backfill),
+    "features": Command("print the feature matrix of one race", configure_features, features),
 }
 
 

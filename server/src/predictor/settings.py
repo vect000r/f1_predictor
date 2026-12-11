@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     ml_history_start: PositiveInt = 1996
     jolpica_dump_url: str = "https://api.jolpi.ca/data/dumps/download/"
     ml_dump_max_bytes: PositiveInt = 100_000_000
+    ml_era_start_years: list[int] = [1998, 2009, 2014, 2017, 2022, 2026]
+    ml_form_half_life_races: PositiveFloat = 6
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
     @field_validator("log_level", mode="before")
