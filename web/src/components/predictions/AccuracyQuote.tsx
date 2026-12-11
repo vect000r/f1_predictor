@@ -1,4 +1,4 @@
-import type { ChampionshipBacktest, RaceBacktest } from '../../api/types'
+import type { RaceBacktest } from '../../api/types'
 import PullQuote from '../editorial/PullQuote'
 import Stat from '../motion/Stat'
 
@@ -25,15 +25,6 @@ export function RaceAccuracyQuote({ backtest }: { backtest: RaceBacktest }) {
     <PullQuote>
       Race winner predicted correctly in <Percentage rate={backtest.winner_hit_rate} /> of past
       races, with an average miss of <Average value={backtest.mean_abs_position_error} /> positions.
-    </PullQuote>
-  )
-}
-
-export function ChampionshipAccuracyQuote({ backtest }: { backtest: ChampionshipBacktest }) {
-  return (
-    <PullQuote>
-      Champion predicted correctly in <Percentage rate={backtest.champion_hit_rate} /> of past
-      checks, with an average miss of <Average value={backtest.mean_abs_points_error} /> points.
     </PullQuote>
   )
 }
