@@ -13,10 +13,12 @@ import Stat from '../components/motion/Stat'
 import Empty from '../components/states/Empty'
 import ErrorMessage from '../components/states/ErrorMessage'
 import Loading from '../components/states/Loading'
+import { readableTeamColor, teamColor } from '../lib/teamColors'
 
 const DRIVER_ID_PATTERN = /^[a-z0-9_]{1,64}$/
 const POSITIVE_INTEGER = /^[1-9]\d*$/
 const NOT_FOUND_STATUS = 404
+const NUMERAL_SIZE_PX = 140
 
 function parseSeason(value: string | null): number | undefined {
   if (value === null || !POSITIVE_INTEGER.test(value)) return undefined
@@ -128,6 +130,7 @@ export default function DriverPage() {
 
   const { driver, standing, results, permanent_number: number } = data
   const description = describeDriver(data)
+  const numberColor = readableTeamColor(teamColor(data.constructors.at(-1)?.id), NUMERAL_SIZE_PX)
   return (
     <div className="space-y-8">
       <Reveal>
@@ -139,7 +142,7 @@ export default function DriverPage() {
             </h1>
             {description && <Lede>{description}</Lede>}
           </div>
-          {number !== null && <BigNumeral>{number}</BigNumeral>}
+          {number !== null && <BigNumeral color={numberColor}>{number}</BigNumeral>}
         </header>
       </Reveal>
       <Reveal delay={0.2}>

@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router'
 import type { DriverDetail, StatusResponse } from '../api/types'
+import { readableTeamColor, teamColor } from '../lib/teamColors'
 import { renderWithProviders } from '../test/render'
 import DriverPage from './DriverPage'
 
@@ -58,6 +59,18 @@ describe('DriverPage', () => {
     expect(screen.getByText('7')).toBeVisible()
     expect(screen.getByText('Testish · Team One → Team Two')).toBeVisible()
     expect(figures()).toEqual(['P2', '12.5', '1'])
+  })
+
+  it('colours the number for the latest team of the season', async () => {
+    const constructors = [
+      { id: 'ferrari', name: 'Ferrari' },
+      { id: 'mercedes', name: 'Mercedes' },
+    ]
+    renderDriverPage('/drivers/driver_one', { [DRIVER_URL]: driverDetail({ constructors }) })
+
+    expect(await screen.findByText('7')).toHaveStyle({
+      color: readableTeamColor(teamColor('mercedes'), 140),
+    })
   })
 
   it('shows the results table for the season on the page', async () => {
