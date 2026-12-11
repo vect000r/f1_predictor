@@ -67,7 +67,7 @@ jobs:
             exit "$code"
           fi
       - name: Save telemetry store
-        if: ${{ always() && contains(fromJSON('["0", "3"]'), steps.pipeline.outputs.exit_code) && steps.telemetry.outputs.cache-hit != 'true' }}
+        if: ${{ always() && steps.pipeline.outcome == 'success' && steps.telemetry.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6.1.0
         with:
           path: server/var/ml/store
