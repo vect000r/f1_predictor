@@ -1,6 +1,7 @@
 import type { DriverStandingRow } from '../../api/types'
 import { formatPoints } from '../../lib/format'
-import DriverAvatar from '../DriverAvatar'
+import EditorialTable from '../editorial/EditorialTable'
+import Stat from '../motion/Stat'
 
 const NO_VALUE = '-'
 
@@ -10,44 +11,38 @@ interface DriverStandingsTableProps {
 
 export default function DriverStandingsTable({ standings }: DriverStandingsTableProps) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left">
-        <thead>
-          <tr className="border-b border-jet/20">
-            <th scope="col" className="p-2">
-              Pos
-            </th>
-            <th scope="col" className="p-2">
-              Driver
-            </th>
-            <th scope="col" className="p-2">
-              Constructor
-            </th>
-            <th scope="col" className="p-2 text-right">
-              Points
-            </th>
-            <th scope="col" className="p-2 text-right">
-              Wins
-            </th>
+    <EditorialTable label="Driver standings">
+      <thead>
+        <tr>
+          <th scope="col">Pos</th>
+          <th scope="col">Driver</th>
+          <th scope="col" className="text-right">Points</th>
+          <th scope="col" className="text-right">Wins</th>
+        </tr>
+      </thead>
+      <tbody>
+        {standings.map(({ position, driver, constructor, points, wins }, index) => (
+          <tr key={driver.id}>
+            <td className="font-display text-xl font-black text-pennred">{position ?? NO_VALUE}</td>
+            <td>
+              <span className="block font-display font-bold">
+                {driver.given_name} {driver.family_name}
+              </span>
+              <span className="block text-[11px] font-semibold uppercase tracking-[0.2em]">
+                {constructor?.name ?? NO_VALUE}
+              </span>
+            </td>
+            <td className="text-right font-semibold">
+              {index === 0 ? (
+                <Stat value={points} decimals={Number.isInteger(points) ? 0 : 1} />
+              ) : (
+                formatPoints(points)
+              )}
+            </td>
+            <td className="text-right">{wins}</td>
           </tr>
-        </thead>
-        <tbody>
-          {standings.map(({ position, driver, constructor, points, wins }) => (
-            <tr key={driver.id} className="border-b border-jet/10">
-              <td className="p-2">{position ?? NO_VALUE}</td>
-              <td className="p-2">
-                <span className="flex items-center gap-2">
-                  <DriverAvatar driver={driver} constructor={constructor} size={28} />
-                  {driver.given_name} {driver.family_name}
-                </span>
-              </td>
-              <td className="p-2">{constructor?.name ?? NO_VALUE}</td>
-              <td className="p-2 text-right">{formatPoints(points)}</td>
-              <td className="p-2 text-right">{wins}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </EditorialTable>
   )
 }

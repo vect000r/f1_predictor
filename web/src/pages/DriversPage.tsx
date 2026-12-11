@@ -3,6 +3,8 @@ import { ApiError } from '../api/client'
 import { useDrivers, useStatus } from '../api/queries'
 import SeasonSelect from '../components/SeasonSelect'
 import DriverCard from '../components/drivers/DriverCard'
+import Kicker from '../components/editorial/Kicker'
+import Reveal from '../components/motion/Reveal'
 import Empty from '../components/states/Empty'
 import ErrorMessage from '../components/states/ErrorMessage'
 import Loading from '../components/states/Loading'
@@ -24,13 +26,15 @@ function SeasonDrivers({ season }: SeasonDriversProps) {
   }
   if (drivers.data.drivers.length === 0) return <Empty message="No drivers in this season yet." />
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {drivers.data.drivers.map((entry) => (
-        <li key={entry.driver.id}>
-          <DriverCard entry={entry} season={season} />
-        </li>
-      ))}
-    </ul>
+    <Reveal delay={0.2}>
+      <ul className="grid border-t border-jet md:grid-cols-2 md:gap-x-14">
+        {drivers.data.drivers.map((entry) => (
+          <li key={entry.driver.id} className="border-b border-dotted border-jet/40">
+            <DriverCard entry={entry} season={season} />
+          </li>
+        ))}
+      </ul>
+    </Reveal>
   )
 }
 
@@ -46,12 +50,19 @@ export default function DriversPage() {
   else if (season !== undefined) body = <SeasonDrivers season={season} />
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold">Drivers</h1>
-      <SeasonSelect
-        value={season}
-        onChange={(year) => setSearchParams({ [SEASON_PARAM]: String(year) })}
-      />
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b-[3px] border-double border-jet pb-4">
+        <div>
+          {season !== undefined && <Kicker>Season {season}</Kicker>}
+          <h1 className="text-[44px] font-black leading-[0.95] tracking-[-0.03em] md:text-[76px]">
+            Drivers
+          </h1>
+        </div>
+        <SeasonSelect
+          value={season}
+          onChange={(year) => setSearchParams({ [SEASON_PARAM]: String(year) })}
+        />
+      </header>
       {body}
     </div>
   )

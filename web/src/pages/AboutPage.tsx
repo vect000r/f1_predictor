@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react'
+import Kicker from '../components/editorial/Kicker'
+import Lede from '../components/editorial/Lede'
+import SectionTitle from '../components/editorial/SectionTitle'
 import { DISCLAIMER, SITE_NAME } from '../lib/site'
 
 const PROJECTION_CAVEAT =
@@ -28,8 +31,8 @@ interface SectionProps {
 
 function Section({ title, children }: SectionProps) {
   return (
-    <section className="space-y-2">
-      <h2 className="text-xl font-bold">{title}</h2>
+    <section className="space-y-3 border-t border-jet pt-6">
+      <SectionTitle>{title}</SectionTitle>
       {children}
     </section>
   )
@@ -37,9 +40,14 @@ function Section({ title, children }: SectionProps) {
 
 export default function AboutPage() {
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold">About {SITE_NAME}</h1>
-      <p>{DISCLAIMER}</p>
+    <div className="max-w-[65ch] space-y-6">
+      <header className="space-y-3 border-b-[3px] border-double border-jet pb-6">
+        <Kicker>About</Kicker>
+        <h1 className="text-[44px] font-black leading-[0.95] tracking-[-0.03em] md:text-[76px]">
+          About {SITE_NAME}
+        </h1>
+        <Lede>{DISCLAIMER}</Lede>
+      </header>
       <p>
         {SITE_NAME} is a fan and portfolio project. It is not a commercial service: it shows the
         schedule, results and standings of the Formula 1 seasons from the 2026 regulations onward,
@@ -74,7 +82,7 @@ export default function AboutPage() {
       </Section>
 
       <Section title="How the predictions work">
-        <h3 className="font-bold">Race results</h3>
+        <h3 className="text-lg font-bold">Race results</h3>
         <p>
           Once qualifying is done, the predicted finishing order is the qualifying order. Before
           that, drivers are ordered by their average finishing position over their most recent
@@ -86,7 +94,7 @@ export default function AboutPage() {
           before it, plus its own qualifying when the prediction is based on qualifying, and then
           compared with the actual result.
         </p>
-        <h3 className="font-bold">Championship</h3>
+        <h3 className="text-lg font-bold">Championship</h3>
         <p>
           Projected points are a driver&apos;s current points, plus the remaining races times
           their average points per completed race, plus the remaining sprints times their average
@@ -99,7 +107,7 @@ export default function AboutPage() {
           the projection is compared with the final standings. Until a complete season exists, no
           championship error is shown, and the Predictions page says so.
         </p>
-        <h3 className="font-bold">How accurate they are</h3>
+        <h3 className="text-lg font-bold">How accurate they are</h3>
         <p>
           The Predictions page shows the measured errors. No confidence scores are shown, because
           a made-up percentage would mislead. Only data from that regulations era onward is used,

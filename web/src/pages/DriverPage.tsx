@@ -3,17 +3,20 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { useDriver, useStatus } from '../api/queries'
 import type { DriverDetail } from '../api/types'
-import DriverAvatar from '../components/DriverAvatar'
 import DriverResultsTable from '../components/drivers/DriverResultsTable'
+import BigNumeral from '../components/editorial/BigNumeral'
+import Kicker from '../components/editorial/Kicker'
+import Lede from '../components/editorial/Lede'
+import SectionTitle from '../components/editorial/SectionTitle'
+import Reveal from '../components/motion/Reveal'
+import Stat from '../components/motion/Stat'
 import Empty from '../components/states/Empty'
 import ErrorMessage from '../components/states/ErrorMessage'
 import Loading from '../components/states/Loading'
-import { formatPoints } from '../lib/format'
 
 const DRIVER_ID_PATTERN = /^[a-z0-9_]{1,64}$/
 const POSITIVE_INTEGER = /^[1-9]\d*$/
 const NOT_FOUND_STATUS = 404
-const AVATAR_SIZE = 64
 
 function parseSeason(value: string | null): number | undefined {
   if (value === null || !POSITIVE_INTEGER.test(value)) return undefined
@@ -21,22 +24,44 @@ function parseSeason(value: string | null): number | undefined {
   return Number.isSafeInteger(season) ? season : undefined
 }
 
-function describeStanding(standing: DriverDetail['standing']): string {
-  if (standing === null) return 'No championship standing yet.'
-  const position = standing.position === null ? '-' : `P${standing.position}`
-  const wins = standing.wins === 1 ? '1 win' : `${standing.wins} wins`
-  return `Championship: ${position}, ${formatPoints(standing.points)} points, ${wins}`
+function describeDriver({ nationality, constructors }: DriverDetail): string {
+  const teams = constructors.map(({ name }) => name).join(' → ')
+  return [nationality, teams].filter(Boolean).join(' · ')
 }
 
-function describeDriver({ driver, permanent_number, nationality }: DriverDetail): string {
-  const number = permanent_number === null ? null : `#${permanent_number}`
-  return [driver.code, number, nationality].filter(Boolean).join(' · ')
+function Figure({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-[11px] font-semibold uppercase tracking-[0.2em]">{label}</dt>
+      <dd className="font-display text-[44px] font-black leading-none text-pennred">{children}</dd>
+    </div>
+  )
+}
+
+function Standing({ standing }: { standing: DriverDetail['standing'] }) {
+  if (standing === null) return <Empty message="No championship standing yet." />
+  const { position, points, wins } = standing
+  return (
+    <dl className="flex flex-wrap gap-x-14 gap-y-4 border-y border-jet py-4">
+      <Figure label="Position">
+        {position === null ? '-' : <Stat value={position} prefix="P" />}
+      </Figure>
+      <Figure label="Points">
+        <Stat value={points} decimals={Number.isInteger(points) ? 0 : 1} />
+      </Figure>
+      <Figure label="Wins">
+        <Stat value={wins} />
+      </Figure>
+    </dl>
+  )
 }
 
 function Frame({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">{title}</h1>
+    <div className="space-y-6">
+      <h1 className="text-[44px] font-black leading-[0.95] tracking-[-0.03em] md:text-[76px]">
+        {title}
+      </h1>
       {children}
     </div>
   )
@@ -101,19 +126,29 @@ export default function DriverPage() {
     )
   }
 
-  const { driver, constructors, standing, results } = data
-  const currentConstructor = constructors.at(-1) ?? null
+  const { driver, standing, results, permanent_number: number } = data
+  const description = describeDriver(data)
   return (
-    <Frame title={`${driver.given_name} ${driver.family_name}`}>
-      <div className="flex flex-wrap items-center gap-4">
-        <DriverAvatar driver={driver} constructor={currentConstructor} size={AVATAR_SIZE} />
-        <div className="space-y-1">
-          <p>{describeDriver(data)}</p>
-          <p>{constructors.map(({ name }) => name).join(' → ')}</p>
-          <p className="font-bold">{describeStanding(standing)}</p>
-        </div>
-      </div>
-      <DriverResultsTable results={results} season={season} />
-    </Frame>
+    <div className="space-y-8">
+      <Reveal>
+        <header className="flex flex-wrap items-end justify-between gap-6 border-b-[3px] border-double border-jet pb-6">
+          <div className="space-y-3">
+            {driver.code && <Kicker>{driver.code}</Kicker>}
+            <h1 className="text-[44px] font-black leading-[0.95] tracking-[-0.03em] md:text-[76px]">
+              {driver.given_name} {driver.family_name}
+            </h1>
+            {description && <Lede>{description}</Lede>}
+          </div>
+          {number !== null && <BigNumeral>{number}</BigNumeral>}
+        </header>
+      </Reveal>
+      <Reveal delay={0.2}>
+        <Standing standing={standing} />
+      </Reveal>
+      <Reveal delay={0.4}>
+        <SectionTitle>Results</SectionTitle>
+        <DriverResultsTable results={results} season={season} />
+      </Reveal>
+    </div>
   )
 }
