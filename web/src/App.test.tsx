@@ -5,7 +5,7 @@ import { SITE_NAME } from './lib/site'
 import { renderWithProviders } from './test/render'
 
 const routes = [
-  ['/', 'Home'],
+  ['/', 'The championship, race by race.'],
   ['/schedule', 'The calendar'],
   ['/races/2031/4', 'Race not found'],
   ['/standings', 'Standings'],

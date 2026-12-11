@@ -1,8 +1,11 @@
 import { useChampionshipPrediction } from '../../api/queries'
 import type { ChampionshipPredictionResponse } from '../../api/types'
-import DriverAvatar from '../DriverAvatar'
+import EditorialTable from '../editorial/EditorialTable'
+import Lede from '../editorial/Lede'
+import SectionTitle from '../editorial/SectionTitle'
 import ErrorMessage from '../states/ErrorMessage'
 import Loading from '../states/Loading'
+import { ChampionshipAccuracyQuote } from './AccuracyQuote'
 import BacktestSummary from './BacktestSummary'
 
 const POINTS_DECIMALS = 1
@@ -27,57 +30,42 @@ function projectionLabel(prediction: ChampionshipPredictionResponse): string {
 function EntriesTable({ prediction }: { prediction: ChampionshipPredictionResponse }) {
   const isFinal = prediction.state === 'final'
   return (
-    <table className="w-full text-left">
+    <EditorialTable label="Championship order">
       <thead>
-        <tr className="border-b border-jet/20">
-          <th scope="col" className="p-2">
-            {isFinal ? 'Position' : 'Projected'}
-          </th>
-          <th scope="col" className="p-2">
-            Driver
-          </th>
+        <tr>
+          <th scope="col">{isFinal ? 'Position' : 'Projected'}</th>
+          <th scope="col">Driver</th>
           {isFinal ? (
-            <th scope="col" className="p-2">
-              Points
-            </th>
+            <th scope="col">Points</th>
           ) : (
             <>
-              <th scope="col" className="p-2">
-                Current points
-              </th>
-              <th scope="col" className="p-2">
-                Projected points
-              </th>
-              <th scope="col" className="p-2">
-                Points per race
-              </th>
+              <th scope="col">Current points</th>
+              <th scope="col">Projected points</th>
+              <th scope="col">Points per race</th>
             </>
           )}
         </tr>
       </thead>
       <tbody>
         {prediction.entries.map((entry) => (
-          <tr key={entry.driver.id} className="border-b border-jet/10">
-            <td className="p-2">{entry.projected_position}</td>
-            <td className="p-2">
-              <span className="flex items-center gap-2">
-                <DriverAvatar driver={entry.driver} constructor={null} size={28} />
-                {entry.driver.given_name} {entry.driver.family_name}
-              </span>
+          <tr key={entry.driver.id}>
+            <td className="font-display text-xl font-black">{entry.projected_position}</td>
+            <td>
+              {entry.driver.given_name} {entry.driver.family_name}
             </td>
             {isFinal ? (
-              <td className="p-2">{points(entry.projected_points)}</td>
+              <td>{points(entry.projected_points)}</td>
             ) : (
               <>
-                <td className="p-2">{points(entry.current_points)}</td>
-                <td className="p-2">{points(entry.projected_points)}</td>
-                <td className="p-2">{points(entry.points_per_race)}</td>
+                <td>{points(entry.current_points)}</td>
+                <td className="font-semibold">{points(entry.projected_points)}</td>
+                <td>{points(entry.points_per_race)}</td>
               </>
             )}
           </tr>
         ))}
       </tbody>
-    </table>
+    </EditorialTable>
   )
 }
 
@@ -88,17 +76,20 @@ export default function ChampionshipPanel() {
 
   return (
     <section aria-label="Championship prediction" className="space-y-3">
-      <h2 className="text-xl font-bold">Championship</h2>
+      <SectionTitle>Championship</SectionTitle>
       {data.state === 'unavailable' ? (
-        <p>{data.unavailable_reason ? UNAVAILABLE_TEXT[data.unavailable_reason] : null}</p>
+        <Lede>
+          <i>{data.unavailable_reason ? UNAVAILABLE_TEXT[data.unavailable_reason] : null}</i>
+        </Lede>
       ) : (
         <>
-          <p className="font-bold">
+          <p className="font-semibold">
             {data.state === 'final' ? FINAL_LABEL : projectionLabel(data)}
           </p>
           <EntriesTable prediction={data} />
         </>
       )}
+      {data.backtest && <ChampionshipAccuracyQuote backtest={data.backtest} />}
       <BacktestSummary kind="championship" backtest={data.backtest} />
     </section>
   )

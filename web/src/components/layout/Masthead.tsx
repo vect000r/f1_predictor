@@ -11,8 +11,10 @@ const NAV_LINKS = [
 ]
 
 function navLinkClassName({ isActive }: { isActive: boolean }) {
-  const underline = isActive ? 'border-caramel' : 'border-transparent hover:border-silver'
-  return `border-b-2 text-[13px] font-medium ${underline}`
+  const emphasis = isActive
+    ? 'border-caramel font-semibold'
+    : 'border-transparent font-medium hover:border-silver'
+  return `border-b-2 text-[13px] ${emphasis}`
 }
 
 export default function Masthead() {
