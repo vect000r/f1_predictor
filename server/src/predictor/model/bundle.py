@@ -134,3 +134,9 @@ def read_manifest(path: Path) -> Manifest:
     except (OSError, ValueError):
         raise BundleError("manifest cannot be read") from None
     return validate_manifest(data)
+
+
+def write_manifest(path: Path, data: Mapping[str, Any]) -> Manifest:
+    manifest = validate_manifest(data)
+    path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return manifest

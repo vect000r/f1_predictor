@@ -1,0 +1,134 @@
+name: Train model
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+  push:
+    branches:
+      - prediction_rework
+    paths:
+      - server/src/predictor/ml/**
+      - server/src/predictor/model/**
+      - .github/workflows/train.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: train
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      exit_code: ${{ steps.pipeline.outputs.exit_code }}
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Read dump metadata
+        id: metadata
+        run: |
+          sha256=$(curl --fail --silent --show-error --retry 3 --user-agent GridPredictor/1.0 \
+            https://api.jolpi.ca/data/dumps/download/ | jq --exit-status --raw-output '.delayed_dumps.csv.file_hash')
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - name: Cache dump
+        uses: actions/cache@v6.1.0
+        with:
+          path: server/var/ml/dump
+          key: dump-${{ steps.metadata.outputs.sha256 }}
+      - name: Restore telemetry store
+        id: telemetry
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: server/var/ml/store
+          key: telemetry-${{ steps.metadata.outputs.week }}
+          restore-keys: telemetry-
+      - name: Run pipeline
+        id: pipeline
+        timeout-minutes: 52
+        run: |
+          code=0
+          uv run python -m predictor.ml pipeline --with-telemetry \
+            --store var/ml/store/history.sqlite \
+            --dump-cache var/ml/dump \
+            --work var/ml/work || code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then
+            exit "$code"
+          fi
+      - name: Save telemetry store
+        if: ${{ always() && steps.pipeline.outcome == 'success' && steps.telemetry.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: server/var/ml/store
+          key: telemetry-${{ steps.metadata.outputs.week }}
+      - name: Save partial telemetry store
+        if: ${{ always() && (steps.pipeline.outcome == 'failure' || steps.pipeline.outcome == 'cancelled') && hashFiles('server/var/ml/store/history.sqlite') != '' }}
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: server/var/ml/store
+          key: telemetry-${{ steps.metadata.outputs.week }}-partial-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Write summary
+        if: always()
+        run: |
+          if [ -f var/ml/work/report/backtest.md ]; then
+            cat var/ml/work/report/backtest.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload report and bundle
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: training
+          path: |
+            server/var/ml/work/report/backtest.md
+            server/var/ml/work/report/backtest.json
+            server/var/ml/work/bundle/bundle.tar.gz
+            server/var/ml/work/bundle/manifest.json
+          retention-days: 30
+          overwrite: true
+      - name: Check gate
+        if: steps.pipeline.outputs.exit_code == '3'
+        run: |
+          echo "::error title=Gate failed::gate failed, no release"
+          exit 1
+
+  publish:
+    needs: train
+    if: github.ref == 'refs/heads/master' && needs.train.outputs.exit_code == '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: training
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="model-$(date -u +%F)-$GITHUB_RUN_NUMBER"
+          jq --raw-output '
+            "Gate passed.",
+            "",
+            "| model | metric | value | baseline | baseline value |",
+            "| --- | --- | --- | --- | --- |",
+            (.metrics.gate.checks[] | "| \(.model) | \(.metric) | \(.value) | \(.baseline) | \(.baseline_value) |"),
+            "",
+            .licence
+          ' bundle/manifest.json > notes.md
+          gh release create "$tag" bundle/bundle.tar.gz bundle/manifest.json \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Model $tag" \
+            --notes-file notes.md \
+            --latest=false
