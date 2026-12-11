@@ -1,9 +1,12 @@
 import { Link } from 'react-router'
 import { useRacePrediction } from '../../api/queries'
 import type { RacePredictionResponse } from '../../api/types'
-import DriverAvatar from '../DriverAvatar'
+import EditorialTable from '../editorial/EditorialTable'
+import Lede from '../editorial/Lede'
+import SectionTitle from '../editorial/SectionTitle'
 import ErrorMessage from '../states/ErrorMessage'
 import Loading from '../states/Loading'
+import { RaceAccuracyQuote } from './AccuracyQuote'
 import BacktestSummary from './BacktestSummary'
 
 const NO_VALUE = '-'
@@ -24,42 +27,47 @@ function Title({ prediction }: { prediction: RacePredictionResponse }) {
   const { season, round, race_name } = prediction
   if (season === null || round === null || race_name === null) return null
   return (
-    <h2 className="text-xl font-bold">
+    <SectionTitle>
       <Link to={`/races/${season}/${round}`} className="underline hover:text-pennred">
         {race_name} · round {round}
       </Link>
-    </h2>
+    </SectionTitle>
   )
+}
+
+function actualClassName(predicted: number, actual: number | null): string | undefined {
+  return predicted === actual ? 'font-semibold text-pennred' : undefined
 }
 
 function EntriesTable({ prediction }: { prediction: RacePredictionResponse }) {
   const showActual = prediction.state === 'completed'
   return (
-    <table className="w-full text-left">
+    <EditorialTable label="Predicted race order">
       <thead>
-        <tr className="border-b border-jet/20">
-          <th scope="col" className="p-2">Predicted</th>
-          <th scope="col" className="p-2">Driver</th>
-          <th scope="col" className="p-2">Constructor</th>
-          {showActual && <th scope="col" className="p-2">Actual</th>}
+        <tr>
+          <th scope="col">Predicted</th>
+          <th scope="col">Driver</th>
+          <th scope="col">Team</th>
+          {showActual && <th scope="col">Actual</th>}
         </tr>
       </thead>
       <tbody>
         {prediction.entries.map(({ predicted_position, driver, constructor, actual_position }) => (
-          <tr key={driver.id} className="border-b border-jet/10">
-            <td className="p-2">{predicted_position}</td>
-            <td className="p-2">
-              <span className="flex items-center gap-2">
-                <DriverAvatar driver={driver} constructor={constructor} size={28} />
-                {driver.given_name} {driver.family_name}
-              </span>
+          <tr key={driver.id}>
+            <td className="font-display text-xl font-black">{predicted_position}</td>
+            <td>
+              {driver.given_name} {driver.family_name}
             </td>
-            <td className="p-2">{constructor?.name ?? NO_VALUE}</td>
-            {showActual && <td className="p-2">{actual_position ?? NO_VALUE}</td>}
+            <td>{constructor?.name ?? NO_VALUE}</td>
+            {showActual && (
+              <td className={actualClassName(predicted_position, actual_position)}>
+                {actual_position ?? NO_VALUE}
+              </td>
+            )}
           </tr>
         ))}
       </tbody>
-    </table>
+    </EditorialTable>
   )
 }
 
@@ -72,14 +80,17 @@ export default function RacePredictionPanel() {
     <section aria-label="Race prediction" className="space-y-3">
       <Title prediction={data} />
       {data.state === 'unavailable' ? (
-        <p>{data.unavailable_reason ? UNAVAILABLE_TEXT[data.unavailable_reason] : null}</p>
+        <Lede>
+          <i>{data.unavailable_reason ? UNAVAILABLE_TEXT[data.unavailable_reason] : null}</i>
+        </Lede>
       ) : (
         <>
-          <p className="font-bold">{STATE_LABELS[data.state]}</p>
+          <p className="font-semibold">{STATE_LABELS[data.state]}</p>
           {data.basis && <p>{BASIS_TEXT[data.basis]}</p>}
           <EntriesTable prediction={data} />
         </>
       )}
+      {data.backtest && <RaceAccuracyQuote backtest={data.backtest} />}
       <BacktestSummary kind="race" backtest={data.backtest} />
     </section>
   )

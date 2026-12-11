@@ -17,7 +17,7 @@ export default function ResultsTicker() {
       <Ticker>
         {items.map((item) => (
           <span key={item.key}>
-            <b className="text-caramel">R{item.round}</b> {item.text}
+            <b className="text-silver">R{item.round}</b> {item.text}
           </span>
         ))}
       </Ticker>

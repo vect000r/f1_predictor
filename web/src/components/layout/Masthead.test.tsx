@@ -17,7 +17,7 @@ describe('Masthead', () => {
     const active = screen.getByRole('link', { name: 'Schedule' })
 
     expect(active).toHaveAttribute('aria-current', 'page')
-    expect(active).toHaveClass('border-caramel')
+    expect(active).toHaveClass('border-caramel', 'font-semibold')
     for (const name of ['Overview', 'Drivers']) {
       expect(screen.getByRole('link', { name })).not.toHaveAttribute('aria-current')
       expect(screen.getByRole('link', { name })).not.toHaveClass('border-caramel')

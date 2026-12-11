@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { StatusResponse } from '../../api/types'
 import { formatDateTime } from '../../lib/format'
@@ -35,10 +35,10 @@ describe('NextEventCard', () => {
     expect(screen.getByText('in 3 days')).toBeVisible()
   })
 
-  it('shows the fallback text without a next event', async () => {
-    renderCard(status({ next_event: null }))
+  it('renders nothing without a next event', async () => {
+    const { container } = renderCard(status({ next_event: null }))
 
-    expect(await screen.findByText('No upcoming sessions scheduled yet.')).toBeVisible()
+    await waitFor(() => expect(container).toBeEmptyDOMElement())
   })
 
   it('shows a loading state first and an error when the status fails', async () => {

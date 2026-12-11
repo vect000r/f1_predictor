@@ -14,7 +14,7 @@ const ROW_CLASS = 'flex items-baseline gap-3.5 py-2'
 function RowContent({ rank, label, value }: RankedItem) {
   return (
     <>
-      <span className="w-7 shrink-0 font-display text-xl font-black text-caramel">{rank}</span>
+      <span className="w-7 shrink-0 font-display text-xl font-black text-pennred">{rank}</span>
       <span>{label}</span>
       {value !== undefined && <span className="ml-auto font-semibold tabular-nums">{value}</span>}
     </>

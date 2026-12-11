@@ -1,7 +1,9 @@
+import SectionTitle from '../editorial/SectionTitle'
+
 export default function HowItWorks() {
   return (
-    <section aria-label="How it works and limits" className="space-y-2">
-      <h2 className="text-xl font-bold">How it works and limits</h2>
+    <section aria-label="How it works and limits" className="space-y-3">
+      <SectionTitle>How it works and limits</SectionTitle>
       <p>
         Both predictions are simple baselines, not a machine-learning model. They only look at
         results already stored for the current regulation era, so the amount of data is small.
