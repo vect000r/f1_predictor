@@ -21,6 +21,7 @@ web/coverage/
 *.db-shm
 *.sqlite3
 server/var/
+var/
 
 .DS_Store
 Thumbs.db
