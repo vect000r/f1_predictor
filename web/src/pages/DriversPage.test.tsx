@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { ConstructorRef, DriverListEntry, DriverRef } from '../api/types'
+import { readableTeamColor, teamColor } from '../lib/teamColors'
 import { renderWithProviders } from '../test/render'
 import DriversPage from './DriversPage'
 
@@ -87,6 +88,25 @@ function cardFor(name: string) {
 }
 
 describe('DriversPage', () => {
+  it('colours each number with a readable version of the team colour', async () => {
+    const drivers = [
+      entry(
+        { id: 'dee_four', code: null, given_name: 'Dee', family_name: 'Four' },
+        44,
+        { id: 'mercedes', name: 'Mercedes' },
+        null,
+      ),
+    ]
+    renderWithProviders(<DriversPage />, {
+      route: `/?season=${URL_SEASON}`,
+      responses: { ...RESPONSES, [driversPath(URL_SEASON)]: { season: URL_SEASON, drivers } },
+    })
+
+    expect(await screen.findByText('44')).toHaveStyle({
+      color: readableTeamColor(teamColor('mercedes'), 32, true),
+    })
+  })
+
   it('shows a card per driver in API order, each linking to the driver page', async () => {
     renderDrivers()
 

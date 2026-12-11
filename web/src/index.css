@@ -8,7 +8,7 @@
   --color-silver: #c1b4ae;
   --color-paper: #ece6e2;
   --font-display: "Fraunces Variable", serif;
-  --font-sans: "Inter Variable", sans-serif;
+  --font-sans: "Source Serif 4 Variable", serif;
   --radius-*: initial;
   --animate-marquee: marquee var(--duration) infinite linear;
   --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
@@ -42,9 +42,9 @@
   body {
     margin: 0;
     font-family: var(--font-sans);
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.6;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: tabular-nums lining-nums;
     color: var(--color-jet);
     background-color: var(--color-paper);
     background-image: radial-gradient(

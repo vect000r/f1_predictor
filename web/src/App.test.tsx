@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import App from './App'
 import { SITE_NAME } from './lib/site'
@@ -26,7 +26,9 @@ describe('App', () => {
   it('shows the site name in the header as a link to the home page', () => {
     renderWithProviders(<App />, { route: '/schedule' })
 
-    expect(screen.getByRole('link', { name: SITE_NAME })).toHaveAttribute('href', '/')
+    const header = within(screen.getAllByRole('banner')[0])
+
+    expect(header.getByRole('link', { name: SITE_NAME })).toHaveAttribute('href', '/')
   })
 
   it('lists the main navigation and marks the current page', () => {
@@ -35,8 +37,9 @@ describe('App', () => {
     const nav = screen.getByRole('navigation', { name: 'Main' })
 
     expect(nav.querySelectorAll('a')).toHaveLength(6)
-    expect(screen.getByRole('link', { name: 'Schedule' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: 'Drivers' })).not.toHaveAttribute('aria-current')
+    const main = within(nav)
+    expect(main.getByRole('link', { name: 'Schedule' })).toHaveAttribute('aria-current', 'page')
+    expect(main.getByRole('link', { name: 'Drivers' })).not.toHaveAttribute('aria-current')
   })
 
   it('shows the footer on every page', () => {
