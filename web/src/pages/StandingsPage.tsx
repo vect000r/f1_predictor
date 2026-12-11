@@ -82,6 +82,9 @@ export default function StandingsPage() {
     body = (
       <>
         <Reveal>
+          <PointsChart season={season} />
+        </Reveal>
+        <Reveal delay={0.2}>
           <RuledColumns>
             <section>
               <SectionTitle>Drivers</SectionTitle>
@@ -92,9 +95,6 @@ export default function StandingsPage() {
               <ConstructorStandingsTable standings={constructors.data.standings} />
             </section>
           </RuledColumns>
-        </Reveal>
-        <Reveal delay={0.2}>
-          <PointsChart season={season} />
         </Reveal>
       </>
     )

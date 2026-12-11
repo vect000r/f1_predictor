@@ -87,6 +87,16 @@ describe('StandingsPage', () => {
     expect(screen.getByText('Points chart')).toBeVisible()
   })
 
+  it('puts the points chart above the tables', async () => {
+    renderPage('/standings', IN_SEASON)
+    await screen.findByText('After round 4')
+
+    const chart = screen.getByText('Points chart')
+    const [firstTable] = screen.getAllByRole('table')
+
+    expect(chart.compareDocumentPosition(firstTable)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   it('uses the season from the URL and records a change of season', async () => {
     renderPage('/standings', IN_SEASON)
     await screen.findByText('After round 4')

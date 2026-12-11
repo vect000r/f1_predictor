@@ -10,6 +10,36 @@ const PROJECTION_CAVEAT =
   'projected for the remaining races.'
 
 describe('AboutPage', () => {
+  it('renders every section', () => {
+    renderWithProviders(<AboutPage />)
+
+    for (const name of [
+      'From results to predictions',
+      'The race model',
+      'The championship model',
+      'Accuracy and limits',
+      'Data and licences',
+      'When the data refreshes',
+      'Disclaimer',
+    ]) {
+      expect(screen.getByRole('heading', { level: 2, name })).toBeVisible()
+    }
+    expect(screen.getAllByRole('blockquote')).toHaveLength(2)
+    expect(screen.getByRole('link', { name: 'Predictions page' })).toHaveAttribute(
+      'href',
+      '/predictions',
+    )
+  })
+
+  it('shows the five method steps and no figures without data', () => {
+    renderWithProviders(<AboutPage />)
+
+    const method = screen.getByRole('list', { name: 'From results to predictions' })
+
+    expect(method.querySelectorAll('li')).toHaveLength(5)
+    expect(screen.queryByRole('term')).not.toBeInTheDocument()
+  })
+
   it('uses the site name in its heading', () => {
     renderWithProviders(<AboutPage />)
 
@@ -92,7 +122,7 @@ describe('AboutPage', () => {
   it('names no year in the methods and refresh text', () => {
     renderWithProviders(<AboutPage />)
 
-    for (const name of ['How the predictions work', 'When the data refreshes']) {
+    for (const name of ['The race model', 'The championship model', 'When the data refreshes']) {
       const section = screen.getByRole('heading', { name }).closest('section')
 
       expect(section?.textContent).not.toMatch(/\b(19|20)\d{2}\b/)

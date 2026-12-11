@@ -20,3 +20,17 @@ export function toChartRows(history: StandingsHistoryResponse): ChartRow[] {
 export function pickTopDrivers(history: StandingsHistoryResponse, count: number): DriverHistory[] {
   return [...history.drivers].sort((a, b) => finalPoints(b) - finalPoints(a)).slice(0, count)
 }
+
+export function formatRoundTick(round: number | string): string {
+  return `R${round}`
+}
+
+export interface TooltipValue {
+  id: string
+  points: number
+}
+
+export function rankTooltipValues(values: TooltipValue[], limit: number) {
+  const ranked = [...values].sort((a, b) => b.points - a.points)
+  return { shown: ranked.slice(0, limit), hidden: Math.max(ranked.length - limit, 0) }
+}
