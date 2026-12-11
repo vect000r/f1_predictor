@@ -65,14 +65,12 @@ def booster_params(objective: str, config: TrainConfig) -> dict:
     }
 
 
-def sample_weights(groups: Sequence[Group]) -> np.ndarray:
+def sample_weights(groups: Sequence[Group], mode: str) -> np.ndarray:
     latest = max(group.season for group in groups)
+    half_life = params.WEIGHT_HALF_LIFE_BY_MODE.get(mode, params.WEIGHT_HALF_LIFE_SEASONS)
     return np.concatenate(
         [
-            np.full(
-                len(group.labels),
-                0.5 ** ((latest - group.season) / params.WEIGHT_HALF_LIFE_SEASONS),
-            )
+            np.full(len(group.labels), 0.5 ** ((latest - group.season) / half_life))
             for group in groups
         ]
     )
@@ -85,7 +83,7 @@ def dataset(
         np.vstack([group.X[group.labelled] for group in groups]),
         label=np.concatenate([group.labels for group in groups]),
         group=[len(group.labels) for group in groups],
-        weight=sample_weights(groups),
+        weight=sample_weights(groups, mode),
         feature_name=list(FEATURE_NAMES[mode]),
         params=settings,
         reference=reference,
