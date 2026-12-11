@@ -74,7 +74,10 @@ export default function PointsChart({ season }: PointsChartProps) {
               itemStyle={TEXT_STYLE}
               formatter={(value, id) => [value, fullNames[String(id)]]}
             />
-            <Legend formatter={(id) => <span style={TEXT_STYLE}>{names[String(id)]}</span>} />
+            <Legend
+              itemSorter={null}
+              formatter={(id) => <span style={TEXT_STYLE}>{names[String(id)]}</span>}
+            />
             {drivers.map(({ driver }, rank) => (
               <Line
                 key={driver.id}

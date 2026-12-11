@@ -70,7 +70,7 @@ export default function PredictionVsActual({ season, round }: PredictionVsActual
                     <span className="font-display text-xl font-black">
                       P{entry.predicted_position}
                     </span>
-                    <DriverAvatar driver={entry.driver} constructor={entry.constructor} size={28} />
+                    <DriverAvatar driver={entry.driver} size={28} />
                     <span>
                       {entry.driver.given_name} {entry.driver.family_name}
                     </span>

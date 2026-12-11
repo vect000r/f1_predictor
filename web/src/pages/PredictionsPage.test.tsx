@@ -76,6 +76,39 @@ describe('PredictionsPage', () => {
     expect(screen.getAllByRole('cell', { name: '1' }).at(1)).toHaveClass('text-pennred')
   })
 
+  it('states each backtest figure only once', async () => {
+    renderWithProviders(<PredictionsPage />, {
+      responses: {
+        '/api/predictions/race': {
+          ...PREDICTION,
+          backtest: {
+            races: 5,
+            mean_abs_position_error: 2.34,
+            spearman_mean: null,
+            winner_hit_rate: 0.6,
+            podium_overlap: 0.5,
+          },
+        },
+        '/api/predictions/championship': {
+          ...CHAMPIONSHIP,
+          backtest: {
+            checkpoints: 12,
+            mean_abs_points_error: 14.26,
+            mean_abs_position_error: 1.84,
+            champion_hit_rate: 0.75,
+          },
+        },
+      },
+    })
+
+    await screen.findByText(/^Tested on 5 past races/)
+    await screen.findByText(/^Tested at 12 points/)
+    const text = document.body.textContent ?? ''
+    for (const figure of ['60%', '2.3', '75%', '14.3']) {
+      expect(text.split(figure)).toHaveLength(2)
+    }
+  })
+
   it('shows the unavailable message', async () => {
     renderWithProviders(<PredictionsPage />, {
       responses: { '/api/predictions/championship': CHAMPIONSHIP },

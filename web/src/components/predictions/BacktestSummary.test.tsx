@@ -26,8 +26,7 @@ describe('BacktestSummary', () => {
 
     expect(
       screen.getByText(
-        'Tested on 5 past races: on average 2.3 positions off per driver; winner right in 60%; ' +
-          '1.5 of 3 podium places right on average; rank correlation 0.61.',
+        'Tested on 5 past races: 1.5 of 3 podium places right on average; rank correlation 0.61.',
       ),
     ).toBeVisible()
   })
@@ -58,8 +57,7 @@ describe('BacktestSummary', () => {
 
     expect(
       screen.getByText(
-        'Tested at 12 points in past seasons: on average 14.3 points and 1.8 places off; ' +
-          'champion right in 75%.',
+        'Tested at 12 points in past seasons: on average 1.8 places off.',
       ),
     ).toBeVisible()
   })

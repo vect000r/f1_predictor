@@ -63,7 +63,7 @@ export default function ResultTable({ rows, label }: ResultTableProps) {
               </td>
               <td>
                 <span className="flex items-center gap-2 whitespace-nowrap">
-                  <DriverAvatar driver={row.driver} constructor={row.constructor} size={28} />
+                  <DriverAvatar driver={row.driver} size={28} />
                   {row.driver.given_name} {row.driver.family_name}
                   {row.driver.code && (
                     <span className="text-[11px] font-semibold tracking-[0.2em]">

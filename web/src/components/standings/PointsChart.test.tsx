@@ -63,6 +63,14 @@ describe('PointsChart', () => {
     expect(screen.getByText('D1')).toBeVisible()
   })
 
+  it('lists the legend in championship order', async () => {
+    renderChart({ ...RESPONSE, drivers: [history(2), history(10), history(1)] })
+
+    await screen.findByRole('img', { name: 'Cumulative points by round' })
+
+    expect(legendCodes()).toEqual(['D10', 'D2', 'D1'])
+  })
+
   it('offers no toggle when there are ten drivers or fewer', async () => {
     renderChart({ ...RESPONSE, drivers: DRIVERS.slice(0, 3) })
 
