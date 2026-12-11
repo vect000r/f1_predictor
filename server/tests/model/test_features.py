@@ -14,7 +14,10 @@ from predictor.model.features import (
 )
 from predictor.model.records import History
 
-SCHEMA_HASHES = {1: "f1ac5fa3f7b05c45776e2cb66bb4c786c86d45c5e06db12e33b562f3cc0cd42e"}
+SCHEMA_HASHES = {
+    1: "f1ac5fa3f7b05c45776e2cb66bb4c786c86d45c5e06db12e33b562f3cc0cd42e",
+    2: "cc4046b25901e02f907b667acaa27417cfc57109e03bdb5088c3d0d288695320",
+}
 
 
 def pair(info, alpha=1, bravo=2, **values):

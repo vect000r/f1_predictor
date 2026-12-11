@@ -150,3 +150,19 @@ def test_committed_revisions_have_no_comments_docstrings_or_app_imports():
         assert comment_lines(text) == []
         assert '"""' not in text
         assert "predictor" not in text
+
+
+def test_telemetry_tables_are_removed_and_added_again_on_downgrade_and_upgrade(
+    migrated_config, database_url
+):
+    added = {"practice_aggregates", "session_weather"}
+    engine = create_db_engine(database_url)
+
+    command.downgrade(migrated_config, "34a3e65dfc36")
+    after_downgrade = set(inspect(engine).get_table_names())
+    command.upgrade(migrated_config, "head")
+    after_upgrade = set(inspect(engine).get_table_names())
+    engine.dispose()
+
+    assert not added & after_downgrade
+    assert added <= after_upgrade

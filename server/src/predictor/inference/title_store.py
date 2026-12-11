@@ -13,7 +13,7 @@ from predictor.model.championship_sim import ChampionshipForecast, Outlook
 
 logger = logging.getLogger(__name__)
 
-SIMULATION_VERSION = 1
+SIMULATION_VERSION = 2
 
 
 def digest_of(inputs: object) -> str:

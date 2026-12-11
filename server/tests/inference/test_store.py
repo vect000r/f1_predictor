@@ -104,7 +104,7 @@ def test_store_rejects_an_unreadable_booster(tmp_path):
     "overrides",
     [
         {"format": 2},
-        {"feature_schema": 2},
+        {"feature_schema": 999},
         {"objective": "regression"},
         {"created_at": "yesterday"},
         {"created_at": "2030-03-04T05:06:07"},

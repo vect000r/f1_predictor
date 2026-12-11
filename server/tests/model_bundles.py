@@ -9,6 +9,7 @@ import lightgbm
 import numpy as np
 
 from predictor.model.bundle import HISTORY_NAME, MANIFEST_NAME, MODEL_NAMES
+from predictor.model.features import FEATURE_SCHEMA_VERSION
 
 
 @cache
@@ -44,7 +45,7 @@ def sha256(content: bytes) -> str:
 def manifest_data(contents: dict[str, bytes], /, **overrides) -> dict:
     data = {
         "format": 1,
-        "feature_schema": 1,
+        "feature_schema": FEATURE_SCHEMA_VERSION,
         "created_at": "2030-03-04T05:06:07+00:00",
         "git_sha": "abc123",
         "data_cutoff": {"season": 2029, "round": 22, "date": "2029-12-01"},

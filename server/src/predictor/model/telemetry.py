@@ -1,6 +1,6 @@
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from statistics import fmean, linear_regression, median
 from typing import Protocol
@@ -14,6 +14,9 @@ DEPLOYED = "DEPLOYED"
 RED_FLAG = "RED"
 RESTART_FLAGS = frozenset({"GREEN", "CLEAR"})
 TRACK_SCOPE = "Track"
+PRACTICE_SESSIONS = ("practice_1", "practice_2", "practice_3")
+QUALIFYING_SESSIONS = ("sprint_qualifying", "qualifying")
+SESSION_ORDER = (*PRACTICE_SESSIONS, *QUALIFYING_SESSIONS, "sprint", "race")
 
 
 class Lap(Protocol):
@@ -51,6 +54,16 @@ class ControlMessage(Protocol):
     message: str | None
 
 
+class TelemetrySource(Protocol):
+    def laps(self, session_key: int) -> Sequence[Lap]: ...
+
+    def stints(self, session_key: int) -> Sequence[Stint]: ...
+
+    def weather(self, session_key: int) -> Sequence[WeatherSample]: ...
+
+    def race_control(self, session_key: int) -> Sequence[ControlMessage]: ...
+
+
 @dataclass(frozen=True)
 class Interruption:
     start: datetime
@@ -64,6 +77,8 @@ class StintPace:
     lap_times_ms: tuple[int, ...]
     intercept_ms: float
     slope_ms_per_lap: float
+    tyre_age_start: int
+    tyre_age_end: int
 
     @property
     def laps(self) -> int:
@@ -142,7 +157,9 @@ def _fit_stint(stint: Stint, laps: Sequence[Lap]) -> StintPace:
     ages = [first_age + lap.lap_number - stint.lap_start for lap in laps]
     times = tuple(to_ms(lap.lap_duration) for lap in laps)
     slope, intercept = linear_regression(ages, times)
-    return StintPace(stint.driver_number, stint.compound, times, intercept, slope)
+    return StintPace(
+        stint.driver_number, stint.compound, times, intercept, slope, min(ages), max(ages)
+    )
 
 
 def stint_paces(
@@ -236,4 +253,57 @@ def weather_summary(
         _mean(sample.track_temperature for sample in samples),
         _mean(sample.air_temperature for sample in samples),
         wet,
+    )
+
+
+@dataclass(frozen=True)
+class DriverAggregate:
+    best_lap_ms: int | None = None
+    s1_ms: int | None = None
+    s2_ms: int | None = None
+    s3_ms: int | None = None
+    speed_trap_kph: float | None = None
+    long_run_pace_ms: int | None = None
+    long_run_deg_ms: float | None = None
+
+
+@dataclass(frozen=True)
+class SessionAggregates:
+    drivers: Mapping[int, DriverAggregate] = field(default_factory=dict)
+    stints: Sequence[StintPace] = ()
+    weather: WeatherSummary | None = None
+
+
+def driver_aggregate(best: BestTimes | None, run: LongRun | None) -> DriverAggregate:
+    return DriverAggregate(
+        **(asdict(best) if best else {}),
+        long_run_pace_ms=run.pace_ms if run else None,
+        long_run_deg_ms=run.deg_ms if run else None,
+    )
+
+
+def session_aggregates(
+    source: TelemetrySource, session_key: int, session_type: str
+) -> SessionAggregates:
+    if session_type in QUALIFYING_SESSIONS:
+        laps = source.laps(session_key)
+        best = best_times(laps, interruptions(source.race_control(session_key)))
+        return SessionAggregates(
+            {number: driver_aggregate(times, None) for number, times in best.items()}
+        )
+    if session_type not in PRACTICE_SESSIONS:
+        samples = source.weather(session_key)
+        return SessionAggregates(weather=weather_summary(samples, source.stints(session_key)))
+    laps = source.laps(session_key)
+    stints = source.stints(session_key)
+    periods = interruptions(source.race_control(session_key))
+    paces = stint_paces(laps, stints, periods)
+    best, runs = best_times(laps, periods), long_runs(paces)
+    return SessionAggregates(
+        {
+            number: driver_aggregate(best.get(number), runs.get(number))
+            for number in sorted(best.keys() | runs.keys())
+        },
+        paces,
+        weather_summary(source.weather(session_key), stints),
     )

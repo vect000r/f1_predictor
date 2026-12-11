@@ -18,6 +18,7 @@ from predictor.ingest.qualifying import upsert_qualifying
 from predictor.ingest.results import find_race_session, upsert_race_results
 from predictor.ingest.schedule import upsert_schedule
 from predictor.ingest.standings import upsert_constructor_standings, upsert_driver_standings
+from predictor.ingest.telemetry import ingest_telemetry
 from predictor.settings import Settings
 from predictor.sources.http import SourceError
 from predictor.sources.jolpica import JolpicaClient, JolpicaQualifying, JolpicaResult
@@ -193,6 +194,16 @@ def run_season_full(context: ExecutionContext, task: SyncTask) -> IngestResult:
     return result
 
 
+def run_telemetry(context: ExecutionContext, task: SyncTask) -> IngestResult:
+    season, round_number = require_round(task)
+    if task.session_type is None:
+        raise ValueError(f"task {task.key} needs a session type")
+    race = find_stored_race(context, season, round_number)
+    if race is None:
+        return IngestResult()
+    return ingest_telemetry(context.session, context.openf1, race, task.session_type, context.now)
+
+
 def run_model_refresh(context: ExecutionContext, task: SyncTask) -> IngestResult:
     return IngestResult(int(refresh_model(context.settings)))
 
@@ -204,5 +215,6 @@ EXECUTORS: Mapping[TaskKind, Executor] = {
     TaskKind.SESSION_RESULTS: run_session_results,
     TaskKind.ROUND_CORRECTIONS: run_round_corrections,
     TaskKind.SEASON_FULL: run_season_full,
+    TaskKind.TELEMETRY: run_telemetry,
     TaskKind.MODEL_REFRESH: run_model_refresh,
 }

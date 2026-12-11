@@ -18,6 +18,8 @@ from sqlalchemy import (
     text,
 )
 
+from predictor.model.telemetry import PRACTICE_SESSIONS
+
 metadata = MetaData()
 
 sessions = Table(
@@ -53,6 +55,8 @@ stint_pace = Table(
     Column("laps", Integer, nullable=False),
     Column("intercept_ms", Float, nullable=False),
     Column("slope_ms_per_lap", Float, nullable=False),
+    Column("tyre_age_start", Integer, nullable=False),
+    Column("tyre_age_end", Integer, nullable=False),
 )
 
 weather = Table(
@@ -90,20 +94,42 @@ def replace_session(
             connection.execute(table.insert(), list(batch))
 
 
+def columns_by_table(path: Path) -> dict[str, set[str]]:
+    engine = create_engine(f"sqlite:///{path}")
+    inspector = inspect(engine)
+    found = {
+        name: {column["name"] for column in inspector.get_columns(name)}
+        for name in inspector.get_table_names()
+    }
+    engine.dispose()
+    return found
+
+
 def carry_over(source: Path, target: Path) -> None:
-    source_engine = create_engine(f"sqlite:///{source}")
-    present = set(inspect(source_engine).get_table_names())
-    source_engine.dispose()
+    present = columns_by_table(source)
+    old_practice = (
+        stint_pace.name in present
+        and stint_pace.c.tyre_age_start.name not in present[stint_pace.name]
+    )
+    practice = ", ".join(f"'{name}'" for name in PRACTICE_SESSIONS)
+    kept = (
+        " WHERE session_key IN (SELECT session_key FROM previous.t_sessions "
+        f"WHERE session_type NOT IN ({practice}))"
+        if old_practice
+        else ""
+    )
     engine = open_store(target)
     with engine.connect() as connection:
         connection.execute(text("ATTACH DATABASE :path AS previous"), {"path": str(source)})
         for table in metadata.sorted_tables:
             if table.name in present:
-                columns = ", ".join(column.name for column in table.columns)
+                columns = ", ".join(
+                    column.name for column in table.columns if column.name in present[table.name]
+                )
                 connection.execute(
                     text(
                         f"INSERT INTO main.{table.name} ({columns}) "
-                        f"SELECT {columns} FROM previous.{table.name}"
+                        f"SELECT {columns} FROM previous.{table.name}{kept}"
                     )
                 )
         connection.commit()

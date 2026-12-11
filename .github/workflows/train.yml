@@ -51,8 +51,10 @@ jobs:
         uses: actions/cache/restore@v6.1.0
         with:
           path: server/var/ml/store
-          key: telemetry-${{ steps.metadata.outputs.week }}
-          restore-keys: telemetry-
+          key: telemetry-v2-${{ steps.metadata.outputs.week }}
+          restore-keys: |
+            telemetry-v2-
+            telemetry-
       - name: Run pipeline
         id: pipeline
         timeout-minutes: 52
@@ -77,13 +79,13 @@ jobs:
         uses: actions/cache/save@v6.1.0
         with:
           path: server/var/ml/store
-          key: telemetry-${{ steps.metadata.outputs.week }}
+          key: telemetry-v2-${{ steps.metadata.outputs.week }}
       - name: Save partial telemetry store
         if: ${{ always() && (steps.pipeline.outcome == 'failure' || steps.pipeline.outcome == 'cancelled') && hashFiles('server/var/ml/store/history.sqlite') != '' }}
         uses: actions/cache/save@v6.1.0
         with:
           path: server/var/ml/store
-          key: telemetry-${{ steps.metadata.outputs.week }}-partial-${{ github.run_id }}-${{ github.run_attempt }}
+          key: telemetry-v2-${{ steps.metadata.outputs.week }}-partial-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Write summary
         if: always()
         run: |

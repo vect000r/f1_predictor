@@ -4,7 +4,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from sqlalchemy import create_engine, inspect, select
+from sqlalchemy import create_engine, inspect, select, text
 
 from predictor.ml import __main__ as cli
 from predictor.ml import backfill, store, telemetry_store
@@ -137,7 +137,7 @@ def test_backfill_writes_aggregates_for_each_session_type(path):
     report = run(path, FakeOpenF1())
 
     assert (report.sessions, report.unmapped_sessions, report.unmapped_drivers) == (3, 1, 0)
-    assert report.requests == 2 + 3 + 2 + 2
+    assert report.requests == 2 + 4 + 2 + 2
     assert {r["session_key"]: r["round"] for r in rows(path, telemetry_store.sessions)} == {
         RACE: 1,
         PRACTICE: 2,
@@ -146,14 +146,18 @@ def test_backfill_writes_aggregates_for_each_session_type(path):
     by_session = rows(path, telemetry_store.driver_session)
     practice = [r for r in by_session if r["session_key"] == PRACTICE]
     qualifying = [r for r in by_session if r["session_key"] == QUALIFYING]
-    assert practice and all(r["long_run_pace_ms"] is not None for r in practice)
-    assert all(r["best_lap_ms"] is None for r in practice)
+    assert any(r["long_run_pace_ms"] is not None for r in practice)
+    assert all(r["best_lap_ms"] for r in practice)
     assert {r["driver_id"] for r in qualifying} == {"max", "lando", "lewis"}
     assert all(r["best_lap_ms"] and r["s1_ms"] and r["speed_trap_kph"] for r in qualifying)
     assert all(r["long_run_pace_ms"] is None for r in qualifying)
     assert {r["session_key"] for r in rows(path, telemetry_store.stint_pace)} == {PRACTICE}
-    (weather,) = rows(path, telemetry_store.weather)
-    assert (weather["session_key"], weather["wet"]) == (RACE, True)
+    assert all(
+        r["tyre_age_end"] >= r["tyre_age_start"] for r in rows(path, telemetry_store.stint_pace)
+    )
+    weather = {r["session_key"]: r["wet"] for r in rows(path, telemetry_store.weather)}
+    assert set(weather) == {RACE, PRACTICE}
+    assert weather[RACE]
 
 
 def test_no_raw_lap_table_is_written(path):
@@ -278,6 +282,27 @@ def test_rebuilding_with_telemetry_keeps_earlier_aggregates(path):
     assert [item.name for item in path.parent.iterdir() if item.suffix != ".db"] == [path.name]
 
 
+def test_a_store_without_tyre_ages_fetches_only_practice_again(path):
+    run(path, FakeOpenF1())
+    engine = create_engine(f"sqlite:///{path}")
+    with engine.begin() as connection:
+        for column in ("tyre_age_start", "tyre_age_end"):
+            connection.execute(text(f"ALTER TABLE t_stint_pace DROP COLUMN {column}"))
+    engine.dispose()
+
+    def rebuild():
+        path.unlink()
+        add_history(path)
+        return "history"
+
+    _, report = backfill.run_backfill_with_telemetry(
+        Settings(_env_file=None), path, rebuild, lambda settings, target: run(target, FakeOpenF1())
+    )
+
+    assert (report.sessions, report.already_done) == (1, 2)
+    assert rows(path, telemetry_store.stint_pace)
+
+
 def test_telemetry_command_prints_the_counts(path, monkeypatch, capsys):
     monkeypatch.setattr(
         cli,
@@ -294,7 +319,7 @@ def test_telemetry_command_prints_the_counts(path, monkeypatch, capsys):
     assert code == 0
     assert re.fullmatch(
         r"sessions=3 already_done=0 unmapped_sessions=1 unmapped_drivers=0 "
-        r"requests=8 seconds=\d+\n",
+        r"requests=9 seconds=\d+\n",
         capsys.readouterr().out,
     )
 

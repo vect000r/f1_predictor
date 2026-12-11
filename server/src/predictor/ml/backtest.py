@@ -413,7 +413,7 @@ def championship_backtest(
     state = FeatureState(feature_params)
     checkpoints = []
     for race in history.races:
-        state.add(race, history.entries_for(race.key))
+        state.add(race, history.entries_for(race.key), history.telemetry_for(race.key))
         races = seasons[race.season]
         position = races.index(race) + 1
         if race.season not in test_seasons or position == len(races):
