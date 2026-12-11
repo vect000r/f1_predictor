@@ -5,6 +5,7 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Path, Query, Request
 from sqlalchemy.orm import Session
+from starlette.datastructures import State
 
 from predictor.db.models import Season
 from predictor.inference.service import PredictionService
@@ -26,14 +27,17 @@ def get_settings(request: Request) -> Settings:
 prediction_service_lock = threading.Lock()
 
 
-def get_prediction_service(request: Request) -> PredictionService:
-    state = request.app.state
+def prediction_service_for(state: State) -> PredictionService:
     with prediction_service_lock:
         if not hasattr(state, "prediction_service"):
             state.prediction_service = PredictionService(
                 state.model_store, state.settings.ml_simulations
             )
     return state.prediction_service
+
+
+def get_prediction_service(request: Request) -> PredictionService:
+    return prediction_service_for(request.app.state)
 
 
 def get_now() -> datetime:

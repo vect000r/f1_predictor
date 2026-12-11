@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from predictor.inference.cache import LruCache
 from predictor.inference.store import LoadedModel, ModelStore
+from predictor.inference.title_store import TitleStore
 from predictor.model import records
 from predictor.model.app_history import merge_with_app_history
 from predictor.model.championship_sim import (
@@ -122,6 +123,13 @@ class Replay:
         return self._state, {entry.driver_id: entry.constructor_id for entry in self._latest}
 
 
+def season_entries(context: Context, season: int, after_round: int) -> tuple[Entry, ...]:
+    start = min(context.cutoff, (season, 0))
+    return tuple(
+        entry for entry in context.history.entries if start < entry.key <= (season, after_round)
+    )
+
+
 def dnf_probabilities(model: LoadedModel, matrix: np.ndarray) -> np.ndarray:
     booster = model.boosters["dnf"]
     columns = [FEATURE_NAMES[RACE_PRE].index(name) for name in booster.feature_name()]
@@ -179,6 +187,7 @@ class PredictionService:
         self._bundle: tuple[str, History, Names] | None = None
         self.cache = LruCache()
         self.title_cache = LruCache()
+        self._title_store = TitleStore(store.title_odds_dir)
 
     def context(self, db: Session) -> Context | None:
         model = self._store.current()
@@ -301,9 +310,9 @@ class PredictionService:
             tuple(sorted(constructor_points.items())),
             tuple(remaining),
         )
-        return self.title_cache.get_or_compute(
-            key,
-            lambda: self._simulate_season(
+
+        def simulate_season() -> ChampionshipForecast:
+            return self._simulate_season(
                 replay or Replay(context),
                 context,
                 season,
@@ -311,8 +320,13 @@ class PredictionService:
                 current_points,
                 constructor_points,
                 remaining,
-            ),
-        )
+            )
+
+        def load_or_simulate() -> ChampionshipForecast:
+            inputs = (key, self._simulations, season_entries(context, season, after_round))
+            return self._title_store.get_or_compute(context.model.tag, inputs, simulate_season)
+
+        return self.title_cache.get_or_compute((*key, context.revision), load_or_simulate)
 
     def _simulate_season(
         self,

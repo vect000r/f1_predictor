@@ -1,3 +1,8 @@
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
 from predictor.inference.cache import DEFAULT_CAPACITY, LruCache
 
 
@@ -38,3 +43,36 @@ def test_the_default_capacity_is_never_exceeded():
         cache.get_or_compute(number, lambda: None)
 
     assert (DEFAULT_CAPACITY, len(cache)) == (64, 64)
+
+
+def test_concurrent_requests_for_one_key_compute_once():
+    cache, calls = LruCache(), []
+    started, release = threading.Event(), threading.Event()
+
+    def slow():
+        calls.append("a")
+        started.set()
+        release.wait(timeout=5)
+        return "a"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(cache.get_or_compute, "key", slow)
+        started.wait(timeout=5)
+        second = pool.submit(cache.get_or_compute, "key", slow)
+        with pytest.raises(TimeoutError):
+            second.result(timeout=0.2)
+        release.set()
+
+    assert (first.result(), second.result(), calls) == ("a", "a", ["a"])
+
+
+def test_a_failed_computation_can_be_retried():
+    cache = LruCache()
+
+    def broken():
+        raise RuntimeError
+
+    with pytest.raises(RuntimeError):
+        cache.get_or_compute("key", broken)
+
+    assert cache.get_or_compute("key", lambda: "a") == "a"
