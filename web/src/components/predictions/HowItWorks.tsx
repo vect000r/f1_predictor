@@ -28,8 +28,9 @@ export default function HowItWorks({ usesModel = false }: { usesModel?: boolean 
             </p>
           ) : (
             <p>
-              Both predictions are simple statistical baselines for now. They only look at results
-              already stored for the current regulation era, so the amount of data is small.
+              The machine-learning model is not available for this view, so these predictions are
+              simple statistical baselines. They only look at results already stored for the current
+              regulation era, so the amount of data is small.
             </p>
           )}
         </Step>
