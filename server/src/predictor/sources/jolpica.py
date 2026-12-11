@@ -58,6 +58,7 @@ class JolpicaDriver:
     given_name: str
     family_name: str
     nationality: str | None
+    date_of_birth: str | None = None
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,25 @@ class JolpicaQualifying:
     q1: str | None
     q2: str | None
     q3: str | None
+
+
+@dataclass(frozen=True)
+class JolpicaPitStop:
+    season: int
+    round: int
+    driver_id: str
+    lap: int
+    stop: int
+    duration: str | None
+
+
+@dataclass(frozen=True)
+class JolpicaLapTiming:
+    season: int
+    round: int
+    driver_id: str
+    lap: int
+    time: str | None
 
 
 @dataclass(frozen=True)
@@ -204,6 +224,7 @@ def parse_driver(data: Mapping[str, Any]) -> JolpicaDriver:
         given_name=require(data, "givenName"),
         family_name=require(data, "familyName"),
         nationality=data.get("nationality"),
+        date_of_birth=optional_text(data, "dateOfBirth"),
     )
 
 
@@ -243,6 +264,33 @@ def parse_qualifying(race: Mapping[str, Any], row: Mapping[str, Any]) -> Jolpica
         q2=optional_text(row, "Q2"),
         q3=optional_text(row, "Q3"),
     )
+
+
+def parse_pit_stop(race: Mapping[str, Any], row: Mapping[str, Any]) -> JolpicaPitStop:
+    return JolpicaPitStop(
+        season=require_int(race, "season"),
+        round=require_int(race, "round"),
+        driver_id=require_text(row, "driverId"),
+        lap=require_int(row, "lap"),
+        stop=require_int(row, "stop"),
+        duration=optional_text(row, "duration"),
+    )
+
+
+def parse_lap(race: Mapping[str, Any], row: Mapping[str, Any]) -> list[JolpicaLapTiming]:
+    season = require_int(race, "season")
+    round_number = require_int(race, "round")
+    lap = require_int(row, "number")
+    return [
+        JolpicaLapTiming(
+            season=season,
+            round=round_number,
+            driver_id=require_text(timing, "driverId"),
+            lap=lap,
+            time=optional_text(timing, "time"),
+        )
+        for timing in require(row, "Timings")
+    ]
 
 
 def parse_driver_standing(
@@ -290,6 +338,10 @@ def race_row_counter(rows_key: str) -> Callable[[list[Any]], int]:
         return sum(len(race[rows_key]) for race in races)
 
     return count
+
+
+def count_timings(races: list[Any]) -> int:
+    return sum(len(lap["Timings"]) for race in races for lap in race["Laps"])
 
 
 def parse_circuit(data: Mapping[str, Any]) -> JolpicaCircuit:
@@ -360,6 +412,15 @@ class JolpicaClient:
         return self._race_rows(
             season, round_number, "qualifying", "QualifyingResults", parse_qualifying
         )
+
+    def pit_stops(self, season: int, round_number: int) -> list[JolpicaPitStop]:
+        return self._race_rows(season, round_number, "pitstops", "PitStops", parse_pit_stop)
+
+    def laps(self, season: int, round_number: int) -> list[JolpicaLapTiming]:
+        laps = self._race_rows(
+            season, round_number, "laps", "Laps", parse_lap, row_counter=count_timings
+        )
+        return [timing for timings in laps for timing in timings]
 
     def driver_standings(self, season: int, round_number: int) -> list[JolpicaDriverStanding]:
         return self._standings(
@@ -444,10 +505,12 @@ class JolpicaClient:
         parse_row: Callable[[Mapping[str, Any], Mapping[str, Any]], Row],
         table_key: str = "RaceTable",
         list_key: str = "Races",
+        row_counter: Callable[[list[Any]], int] | None = None,
     ) -> list[Row]:
         scope = str(season) if round_number is None else f"{season}/{round_number}"
         path = f"{scope}/{endpoint}/"
-        races = self.fetch_all(path, table_key, list_key, race_row_counter(rows_key))
+        counter = row_counter or race_row_counter(rows_key)
+        races = self.fetch_all(path, table_key, list_key, counter)
         try:
             return merge_races(races, rows_key, parse_row)
         except (AttributeError, KeyError, TypeError, ValueError):

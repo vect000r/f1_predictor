@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     model_release_repo: str = "vect000r/f1_predictor"
     model_refresh_hours: PositiveInt = 24
     model_max_bytes: PositiveInt = 60_000_000
+    ml_history_start: PositiveInt = 1996
+    jolpica_dump_url: str = "https://api.jolpi.ca/data/dumps/download/"
+    ml_dump_max_bytes: PositiveInt = 100_000_000
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
     @field_validator("log_level", mode="before")
