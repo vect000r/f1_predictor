@@ -6,7 +6,9 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 from predictor.api.errors import register_error_handlers
 from predictor.api.router import api_router
+from predictor.api.warmup import warm_predictions
 from predictor.db.engine import create_db_engine, make_session_factory
+from predictor.inference.store import ModelStore
 from predictor.logging_setup import configure_logging
 from predictor.settings import Settings, get_settings
 from predictor.sync.factory import create_sync_runner
@@ -27,8 +29,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             app.state.engine.dispose()
         return
     runner = create_sync_runner(settings)
+
+    def sync_then_warm() -> None:
+        runner.run_cycle()
+        warm_predictions(app)
+
     scheduler = SyncScheduler(
-        runner.run_cycle,
+        sync_then_warm,
         settings.sync_interval_minutes * SECONDS_PER_MINUTE,
         settings.sync_startup_delay_seconds,
     )
@@ -56,6 +63,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(SecurityHeadersMiddleware)
     app.state.engine = create_db_engine(settings.database_url)
     app.state.session_factory = make_session_factory(app.state.engine)
+    app.state.model_store = ModelStore(settings.model_dir)
+    app.state.model_store.current()
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

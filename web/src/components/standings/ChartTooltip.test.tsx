@@ -36,6 +36,20 @@ describe('ChartTooltip', () => {
     }
   })
 
+  it('formats the values with the given function', () => {
+    render(
+      <ChartTooltip
+        active
+        values={[{ id: 'd1', points: 0.25 }]}
+        round={1}
+        names={NAMES}
+        format={(value) => `${value * 100}%`}
+      />,
+    )
+
+    expect(screen.getByText('25%')).toBeVisible()
+  })
+
   it('renders nothing while inactive', () => {
     const { container } = render(<ChartTooltip values={VALUES} round={1} names={NAMES} />)
 

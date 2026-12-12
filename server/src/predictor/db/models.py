@@ -1,8 +1,8 @@
 import datetime as dt
 from enum import StrEnum
-from typing import Annotated, ClassVar
+from typing import Annotated, Any, ClassVar
 
-from sqlalchemy import Enum, ForeignKey, MetaData, String, UniqueConstraint
+from sqlalchemy import JSON, Enum, ForeignKey, MetaData, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeEngine
 
@@ -175,3 +175,34 @@ class SyncRun(Base):
     tasks_run: Mapped[int] = mapped_column(default=0)
     tasks_failed: Mapped[int] = mapped_column(default=0)
     error_summary: Mapped[str | None] = mapped_column(String(500))
+
+
+class PracticeAggregate(Base):
+    __tablename__ = "practice_aggregates"
+
+    race_id: Mapped[int] = mapped_column(
+        ForeignKey("races.id", ondelete="CASCADE"), primary_key=True
+    )
+    session_type: Mapped[StrPk]
+    driver_id: Mapped[str] = mapped_column(ForeignKey("drivers.id"), primary_key=True)
+    best_lap_ms: Mapped[int | None]
+    s1_ms: Mapped[int | None]
+    s2_ms: Mapped[int | None]
+    s3_ms: Mapped[int | None]
+    speed_trap_kph: Mapped[float | None]
+    long_run_pace_ms: Mapped[float | None]
+    long_run_deg_ms: Mapped[float | None]
+    stints: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+
+
+class SessionWeatherSummary(Base):
+    __tablename__ = "session_weather"
+
+    race_id: Mapped[int] = mapped_column(
+        ForeignKey("races.id", ondelete="CASCADE"), primary_key=True
+    )
+    session_type: Mapped[StrPk]
+    rainfall_share: Mapped[float | None]
+    track_temp_c: Mapped[float | None]
+    air_temp_c: Mapped[float | None]
+    wet: Mapped[bool]

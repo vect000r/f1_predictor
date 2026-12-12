@@ -21,8 +21,22 @@ PREDICTION_KEYS = {
     "basis",
     "entries",
     "backtest",
+    "model",
+    "calibration",
+    "in_sample",
 }
-ENTRY_KEYS = {"predicted_position", "driver", "constructor", "actual_position"}
+ENTRY_KEYS = {
+    "predicted_position",
+    "driver",
+    "constructor",
+    "actual_position",
+    "p_win",
+    "p_podium",
+    "p_points",
+    "p_dnf",
+    "expected_position",
+    "low_data",
+}
 BACKTEST_KEYS = {
     "races",
     "mean_abs_position_error",

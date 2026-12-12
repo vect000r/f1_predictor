@@ -6,10 +6,9 @@ const STEPS = [
   { title: 'Database', caption: 'The schedule, results and standings are stored in one place.' },
   {
     title: 'Predictions',
-    caption:
-      'The race order comes from qualifying or recent form, the championship from points per race.',
+    caption: 'A machine-learning model simulates each race and the rest of the season many times.',
   },
-  { title: 'This site', caption: 'Both predictions are shown next to their measured errors.' },
+  { title: 'This site', caption: 'Predictions are shown together with how accurate they have been.' },
 ]
 
 export default function MethodDiagram() {

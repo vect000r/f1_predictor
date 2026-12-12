@@ -1,4 +1,5 @@
 import logging
+from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -6,7 +7,15 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
-from predictor.db.models import Race, Season, SessionResult, SyncRun, SyncTaskState
+from predictor.db.models import (
+    PracticeAggregate,
+    Race,
+    Season,
+    SessionResult,
+    SessionWeatherSummary,
+    SyncRun,
+    SyncTaskState,
+)
 from predictor.domain import SessionKind
 from predictor.settings import Settings
 from predictor.sources.jolpica import JolpicaClient
@@ -48,8 +57,19 @@ def durations_from_settings(settings: Settings) -> dict[SessionKind, timedelta]:
     }
 
 
+def stored_telemetry(session: Session) -> dict[int, set[str]]:
+    found: defaultdict[int, set[str]] = defaultdict(set)
+    for model in (PracticeAggregate, SessionWeatherSummary):
+        for race_id, session_type in session.execute(
+            select(model.race_id, model.session_type).distinct()
+        ):
+            found[race_id].add(session_type)
+    return found
+
+
 def load_race_views(session: Session, min_season: int) -> list[RaceView]:
     with_results = set(session.scalars(select(SessionResult.session_id).distinct()))
+    telemetry = stored_telemetry(session)
     races = session.scalars(
         select(Race)
         .where(Race.season >= min_season)
@@ -65,6 +85,7 @@ def load_race_views(session: Session, min_season: int) -> list[RaceView]:
                 SessionView(item.kind, item.starts_at, item.id in with_results)
                 for item in race.sessions
             ),
+            frozenset(telemetry.get(race.id, ())),
         )
         for race in races
     ]

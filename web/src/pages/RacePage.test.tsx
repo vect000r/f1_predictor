@@ -1,9 +1,11 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router'
 import type { QualifyingRow, RaceDetail, ResultRow } from '../api/types'
 import { formatDate, formatDateTime } from '../lib/format'
+import { PRACTICE_ONE, RACE_PACE } from '../test/pace'
 import { renderWithProviders } from '../test/render'
 import RacePage from './RacePage'
 
@@ -264,5 +266,64 @@ describe('RacePage', () => {
     expect(winner).toHaveTextContent('Ada Alpha')
     expect(winner).toHaveTextContent('Team One')
     expect(winner).toHaveTextContent('25 points')
+  })
+
+  describe('pace section', () => {
+    const PACE_URL = '/api/races/2031/4/pace'
+
+    it('shows the latest practice session first and switches on request', async () => {
+      renderRacePage('/races/2031/4', { [RACE_URL]: raceDetail(), [PACE_URL]: RACE_PACE })
+
+      expect(await screen.findByRole('heading', { name: 'Pace' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Practice 2' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      expect(screen.getByRole('table', { name: 'Practice 2 long-run pace' })).toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Qualifying' })).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Practice 1' }))
+
+      expect(screen.getByRole('table', { name: 'Practice 1 long-run pace' })).toBeVisible()
+      expect(screen.getByRole('heading', { name: 'Tyre degradation' })).toBeVisible()
+    })
+
+    it('follows the Race results and comes before the prediction', async () => {
+      renderRacePage('/races/2031/4', { [RACE_URL]: raceDetail(), [PACE_URL]: RACE_PACE })
+
+      const pace = await screen.findByRole('heading', { name: 'Pace' })
+      const qualifying = screen.getByRole('heading', { name: 'Qualifying' })
+
+      expect(qualifying.compareDocumentPosition(pace)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it.each([
+      ['the endpoint has no sessions', { ...RACE_PACE, sessions: [] }],
+      ['no practice session has long-run pace', { ...RACE_PACE, sessions: [{ type: 'qualifying', drivers: PRACTICE_ONE.drivers }] }],
+    ])('is not rendered when %s', async (_name, body) => {
+      renderRacePage('/races/2031/4', { [RACE_URL]: raceDetail(), [PACE_URL]: body })
+      await screen.findByRole('heading', { name: 'Sessions' })
+      await vi.waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
+
+      expect(screen.queryByRole('heading', { name: 'Pace' })).not.toBeInTheDocument()
+    })
+
+    it('is not rendered for a race without pace data', async () => {
+      renderRacePage('/races/2031/4', { [RACE_URL]: raceDetail() })
+      await screen.findByRole('heading', { name: 'Sessions' })
+      await vi.waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
+
+      expect(screen.queryByRole('heading', { name: 'Pace' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('shows an error message when the pace request fails', async () => {
+      renderRacePage('/races/2031/4', {
+        [RACE_URL]: raceDetail(),
+        [PACE_URL]: { status: 400, body: { detail: 'bad' } },
+      })
+
+      expect(await screen.findByRole('alert')).toBeVisible()
+    })
   })
 })

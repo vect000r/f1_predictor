@@ -85,14 +85,18 @@ describe('AboutPage', () => {
     renderWithProviders(<AboutPage />)
 
     expect(screen.getByText(/the predicted finishing order is the qualifying order/)).toBeVisible()
-    expect(screen.getByText(/We show how often the method has been wrong/)).toBeVisible()
-    expect(screen.getByText(/A machine-learning model is in the works/)).toBeVisible()
+    expect(screen.getByText(/They are estimates, not certainties/)).toBeVisible()
+    expect(screen.queryByText(/confidence percentage/)).toBeNull()
+    expect(screen.getByText(/A machine-learning model learns from past results/)).toBeVisible()
+    expect(screen.getByText(/If the model is unavailable/)).toBeVisible()
+    expect(screen.getByText(/ends up on top is their title chance/)).toBeVisible()
+    expect(screen.queryByText(/in the works/)).toBeNull()
   })
 
   it('measures the race prediction on past races using only earlier data', () => {
     renderWithProviders(<AboutPage />)
 
-    const paragraph = screen.getByText(/The error is measured on past races/)
+    const paragraph = screen.getByText(/The error of the simpler method is measured on past races/)
 
     expect(paragraph).toHaveTextContent(/using only the data from before it/)
   })
@@ -100,7 +104,7 @@ describe('AboutPage', () => {
   it('measures the championship projection only on complete seasons', () => {
     renderWithProviders(<AboutPage />)
 
-    const paragraph = screen.getByText(/The error is measured only on complete seasons/)
+    const paragraph = screen.getByText(/The error of the simpler method is measured only on complete seasons/)
 
     expect(paragraph).toHaveTextContent(/compared with the final standings/)
     expect(paragraph).toHaveTextContent(/no championship error is shown/)

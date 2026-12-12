@@ -132,7 +132,7 @@ export default function DriverPage() {
   const description = describeDriver(data)
   const numberColor = readableTeamColor(teamColor(data.constructors.at(-1)?.id), NUMERAL_SIZE_PX)
   return (
-    <div className="space-y-8">
+    <div className="space-y-10 md:space-y-12">
       <Reveal>
         <header className="flex flex-wrap items-end justify-between gap-6 border-b-[3px] border-double border-jet pb-6">
           <div className="space-y-3">

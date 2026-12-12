@@ -11,6 +11,7 @@ from factories import (
     make_season,
     make_sync_run,
 )
+from model_bundles import write_bundle
 from predictor.api.deps import (
     ROUND_MAX,
     YEAR_MAX,
@@ -21,6 +22,7 @@ from predictor.api.deps import (
     get_now,
     season_year,
 )
+from predictor.inference.store import ModelStore, write_pointer
 from predictor.season import latest_sync
 
 SEASON = 2030
@@ -34,6 +36,7 @@ STATUS_KEYS = {
     "next_event",
     "last_sync_at",
     "last_sync_status",
+    "model",
 }
 NEXT_EVENT_KEYS = {"season", "round", "race_name", "session", "starts_at"}
 HUGE_NUMBER = 99999999999999999999
@@ -196,3 +199,26 @@ def test_valid_bounds_pass_and_unknown_or_old_years_are_404(bounds_client, db):
     assert bounds_client.get("/api/bounds/season/2025").status_code == 404
     assert bounds_client.get(f"/api/bounds/round/{ROUND_MAX}").json() == {"round": ROUND_MAX}
     assert bounds_client.get("/api/bounds/query").json() == {"year": None, "round": None}
+
+
+def test_status_reports_the_loaded_model(client, tmp_path):
+    tag = "model-2030-03-04-1"
+    write_bundle(tmp_path / tag)
+    write_pointer(tmp_path, tag)
+    client.app.state.model_store = ModelStore(tmp_path)
+
+    body = client.get("/api/status").json()
+
+    assert body["model"] == {
+        "tag": tag,
+        "created_at": "2030-03-04T05:06:07Z",
+        "data_cutoff_season": 2029,
+        "data_cutoff_round": 22,
+        "objective": "lambdarank",
+    }
+
+
+def test_status_without_a_bundle_has_no_model(client, tmp_path):
+    client.app.state.model_store = ModelStore(tmp_path)
+
+    assert client.get("/api/status").json()["model"] is None

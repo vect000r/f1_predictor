@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { AUTHOR_LINKS, DISCLAIMER, SITE_NAME_PARTS } from '../../lib/site'
 
@@ -10,13 +11,26 @@ const NAV_LINKS = [
   { to: '/about', label: 'About' },
 ]
 
-const BAND_LINK_CLASS = 'underline hover:text-silver'
+const COLUMN_CLASS =
+  'py-2 first:col-span-2 first:border-b first:border-silver md:first:col-span-1 md:first:border-b-0 [&:nth-child(2)]:pr-4 [&:nth-child(3)]:border-l [&:nth-child(3)]:border-silver [&:nth-child(3)]:pl-4 md:px-6 md:first:pl-0 md:last:pr-0 md:[&:not(:first-child)]:border-l md:border-silver'
+const LABEL_CLASS = 'mb-1 text-[11px] font-semibold uppercase tracking-[0.14em]'
+const ROW_CLASS = 'border-b border-dotted border-silver py-1 text-sm last:border-b-0'
+const LINK_CLASS = 'underline decoration-1 underline-offset-4 hover:text-pennred'
 
 function ExternalLink({ href, children }: { href: string; children: string }) {
   return (
-    <a href={href} rel="noreferrer" target="_blank" className={BAND_LINK_CLASS}>
+    <a href={href} rel="noreferrer" target="_blank" className={LINK_CLASS}>
       {children}
     </a>
+  )
+}
+
+function Column({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section className={COLUMN_CLASS}>
+      <h2 className={LABEL_CLASS}>{label}</h2>
+      {children}
+    </section>
   )
 }
 
@@ -26,45 +40,66 @@ export default function Footer() {
     { label: 'LinkedIn', href: AUTHOR_LINKS.linkedin },
   ].filter(({ href }) => href !== '')
   return (
-    <footer className="border-t-[3px] border-double border-jet pb-10">
-      <div className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-8">
-        <Link to="/" className="font-display text-[34px] font-black tracking-[-0.02em]">
+    <footer className="mt-4 border-t-[3px] border-double border-jet pt-4">
+      <div className="flex flex-col gap-1 pb-3 md:flex-row md:items-baseline md:justify-between md:gap-8">
+        <Link
+          to="/"
+          className="font-display text-[30px] leading-none font-black tracking-[-0.02em]"
+        >
           {SITE_NAME_PARTS.lead} <i className="text-pennred">{SITE_NAME_PARTS.accent}</i>
         </Link>
-        <nav aria-label="Footer" className="flex flex-wrap gap-x-[22px] gap-y-2">
-          {NAV_LINKS.map(({ to, label }) => (
-            <Link key={to} to={to} className="text-[13px] hover:text-pennred">
-              {label}
-            </Link>
-          ))}
-        </nav>
-      </div>
-      <div className="flex flex-col gap-3 bg-jet px-4 py-4 text-[13px] text-paper sm:flex-row sm:justify-between sm:gap-8">
-        <p>
-          Data from{' '}
-          <ExternalLink href="https://github.com/jolpica/jolpica-f1">Jolpica-F1</ExternalLink>,
-          licensed{' '}
-          <ExternalLink href="https://creativecommons.org/licenses/by-nc-sa/4.0/">
-            CC BY-NC-SA 4.0
-          </ExternalLink>
-          , and <ExternalLink href="https://openf1.org">OpenF1</ExternalLink>.
+        <p className="font-display text-sm italic md:text-base">
+          Forecasts for every grand prix, built on open data.
         </p>
-        <ul aria-label="Author" className="flex gap-4">
-          {authorLinks.map(({ label, href }) => (
-            <li key={label}>
-              <ExternalLink href={href}>{label}</ExternalLink>
+      </div>
+      <div className="grid grid-cols-2 border-t border-jet md:grid-cols-3">
+        <Column label="Pages">
+          <nav aria-label="Footer">
+            <ul className="grid grid-cols-3 gap-x-4 md:grid-cols-2 md:gap-x-6">
+              {NAV_LINKS.map(({ to, label }) => (
+                <li
+                  key={to}
+                  className={`${ROW_CLASS} [&:nth-last-child(-n+3)]:border-b-0 md:[&:nth-last-child(-n+3)]:border-b md:[&:nth-last-child(-n+2)]:border-b-0`}
+                >
+                  <Link to={to} className="hover:text-pennred">
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </Column>
+        <Column label="Data">
+          <ul>
+            <li className={ROW_CLASS}>
+              <ExternalLink href="https://github.com/jolpica/jolpica-f1">Jolpica-F1</ExternalLink>
             </li>
-          ))}
-        </ul>
+            <li className={ROW_CLASS}>
+              <ExternalLink href="https://openf1.org">OpenF1</ExternalLink>
+            </li>
+            <li className={ROW_CLASS}>
+              <ExternalLink href="https://creativecommons.org/licenses/by-nc-sa/4.0/">
+                CC BY-NC-SA 4.0
+              </ExternalLink>
+            </li>
+          </ul>
+        </Column>
+        <Column label="Author">
+          <ul aria-label="Author">
+            {authorLinks.map(({ label, href }) => (
+              <li key={label} className={ROW_CLASS}>
+                <ExternalLink href={href}>{label}</ExternalLink>
+              </li>
+            ))}
+            <li className={ROW_CLASS}>
+              <Link to="/about" className={LINK_CLASS}>
+                About this site
+              </Link>
+            </li>
+          </ul>
+        </Column>
       </div>
-      <div className="space-y-2 pt-3 text-xs">
-        <p>{DISCLAIMER}</p>
-        <p>
-          <Link to="/about" className="underline hover:text-pennred">
-            About this site
-          </Link>
-        </p>
-      </div>
+      <p className="mt-4 mb-8 bg-jet px-4 py-2 text-[11px] leading-snug text-paper">{DISCLAIMER}</p>
     </footer>
   )
 }

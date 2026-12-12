@@ -8,12 +8,16 @@ import {
   useDriver,
   useDriverStandings,
   useDrivers,
+  useQualifyingPrediction,
   useRace,
+  useRacePace,
   useRacePrediction,
   useSchedule,
   useSeasons,
   useStandingsHistory,
   useStatus,
+  useTeammates,
+  useTitleHistory,
 } from './queries'
 
 function jsonStatus(status: number) {
@@ -55,6 +59,9 @@ const invalidParams: [string, () => { fetchStatus: string }][] = [
   ['a NaN standings round', () => useDriverStandings(2031, Number.NaN)],
   ['a negative prediction season', () => useChampionshipPrediction(-1)],
   ['an empty driver id', () => useDriver(2031, '')],
+  ['a zero pace round', () => useRacePace(2031, 0)],
+  ['a missing pace season', () => useRacePace(undefined, 4)],
+  ['a negative title history season', () => useTitleHistory(-1)],
 ]
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -90,6 +97,12 @@ const endpoints: [string, () => unknown, string][] = [
   ['useDrivers', () => useDrivers(2031), '/api/seasons/2031/drivers'],
   ['useDriver', () => useDriver(2031, 'some_driver'), '/api/seasons/2031/drivers/some_driver'],
   ['useRacePrediction', () => useRacePrediction(), '/api/predictions/race'],
+  ['useQualifyingPrediction', () => useQualifyingPrediction(), '/api/predictions/qualifying'],
+  [
+    'useTeammates with params',
+    () => useTeammates({ season: 2031, round: 4 }),
+    '/api/predictions/teammates?season=2031&round=4',
+  ],
   [
     'useRacePrediction with params',
     () => useRacePrediction({ season: 2031, round: 4 }),
@@ -100,6 +113,13 @@ const endpoints: [string, () => unknown, string][] = [
     () => useChampionshipPrediction(2031),
     '/api/predictions/championship?season=2031',
   ],
+  [
+    'useTitleHistory',
+    () => useTitleHistory(2031),
+    '/api/predictions/championship/history?season=2031',
+  ],
+  ['useTitleHistory without a season', () => useTitleHistory(), '/api/predictions/championship/history'],
+  ['useRacePace', () => useRacePace(2031, 4), '/api/races/2031/4/pace'],
 ]
 
 describe('query hooks', () => {

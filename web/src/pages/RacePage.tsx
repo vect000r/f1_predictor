@@ -8,6 +8,7 @@ import Kicker from '../components/editorial/Kicker'
 import Lede from '../components/editorial/Lede'
 import SectionTitle from '../components/editorial/SectionTitle'
 import Reveal from '../components/motion/Reveal'
+import PaceSection from '../components/race/PaceSection'
 import PredictionVsActual from '../components/race/PredictionVsActual'
 import QualifyingTable from '../components/race/QualifyingTable'
 import ResultTable from '../components/race/ResultTable'
@@ -67,7 +68,7 @@ export default function RacePage() {
   if (isPending) return <Loading />
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-10 md:space-y-12">
       <Reveal>
         <header className="space-y-3 border-b-[3px] border-double border-jet pb-6">
           <Kicker>
@@ -92,9 +93,12 @@ export default function RacePage() {
         <QualifyingTable rows={race.results.qualifying} />
       </ResultSection>
       <Reveal delay={0.8} className="empty:hidden">
+        <PaceSection season={season} round={round} />
+      </Reveal>
+      <Reveal delay={1} className="empty:hidden">
         <PredictionVsActual season={season} round={round} />
       </Reveal>
-      <Reveal delay={1}>
+      <Reveal delay={1.2}>
         <section>
           <SectionTitle>Sessions</SectionTitle>
           <SessionList sessions={race.sessions} />

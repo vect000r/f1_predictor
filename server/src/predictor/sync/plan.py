@@ -1,12 +1,14 @@
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
 from predictor.domain import RESULT_SESSION_KINDS, SessionKind
+from predictor.model.telemetry import PRACTICE_SESSIONS
 from predictor.sync.policy import SyncPolicy
 
 STANDINGS_KINDS = (SessionKind.SPRINT, SessionKind.RACE)
+TELEMETRY_KINDS = (SessionKind.SPRINT_QUALIFYING, SessionKind.QUALIFYING, SessionKind.RACE)
 
 
 class TaskKind(StrEnum):
@@ -16,6 +18,8 @@ class TaskKind(StrEnum):
     SESSION_RESULTS = "session_results"
     STANDINGS = "standings"
     ROUND_CORRECTIONS = "round_corrections"
+    TELEMETRY = "telemetry"
+    MODEL_REFRESH = "model_refresh"
 
 
 @dataclass(frozen=True)
@@ -31,6 +35,7 @@ class RaceView:
     round: int
     cancelled: bool
     sessions: tuple[SessionView, ...]
+    telemetry: frozenset[str] = frozenset()
 
     @property
     def completed(self) -> bool:
@@ -50,6 +55,7 @@ class SyncTask:
     season: int | None = None
     round: int | None = None
     session_kind: SessionKind | None = None
+    session_type: str | None = None
 
 
 KEY_TEMPLATES = {
@@ -59,14 +65,18 @@ KEY_TEMPLATES = {
     TaskKind.SESSION_RESULTS: "session:{season}:{round}:{session_kind}",
     TaskKind.STANDINGS: "standings:{season}:{round}",
     TaskKind.ROUND_CORRECTIONS: "corrections:{season}:{round}",
+    TaskKind.TELEMETRY: "telemetry:{season}:{round}:{session_type}",
+    TaskKind.MODEL_REFRESH: "model:refresh",
 }
 COVERED_BY_FULL = (TaskKind.SESSION_RESULTS, TaskKind.STANDINGS, TaskKind.ROUND_CORRECTIONS)
 DEFAULT_POLICY = SyncPolicy()
 
 
-def make_task(kind, season=None, round=None, session_kind=None) -> SyncTask:
-    key = KEY_TEMPLATES[kind].format(season=season, round=round, session_kind=session_kind)
-    return SyncTask(key, kind, season, round, session_kind)
+def make_task(kind, season=None, round=None, session_kind=None, session_type=None) -> SyncTask:
+    key = KEY_TEMPLATES[kind].format(
+        season=season, round=round, session_kind=session_kind, session_type=session_type
+    )
+    return SyncTask(key, kind, season, round, session_kind, session_type)
 
 
 CURRENT_SCHEDULE = make_task(TaskKind.SCHEDULE_CURRENT)
@@ -90,7 +100,9 @@ def plan_tasks(
         *_schedule_tasks(now, races, states, min_season, policy),
         *_session_tasks(now, races, states, durations, policy),
         *_correction_tasks(now, races, states, durations, policy),
+        *_telemetry_tasks(now, races, states, durations, policy),
         *_full_resync_tasks(now, races, states, policy),
+        *_model_tasks(now, states, policy),
     ]
     return _finalize(tasks)
 
@@ -135,14 +147,13 @@ def _due_for_session(now, race, session, states, durations, policy) -> list[Sync
     end = session.starts_at + durations[session.kind]
     if not end + min(policy.checkpoint_offsets) <= now <= end + policy.session_window:
         return []
-    checkpoints = [end + offset for offset in policy.checkpoint_offsets]
-    checkpoints.append(_next_morning(end, policy.next_day_hour_utc))
+    checkpoints = _checkpoints(end, policy)
     results = make_task(TaskKind.SESSION_RESULTS, race.season, race.round, session.kind)
     results_state = _state(states, results)
     standings = make_task(TaskKind.STANDINGS, race.season, race.round)
     tasks = []
     if _checkpoint_due(results_state, checkpoints, now) or _missing_retry_due(
-        results_state, session, now, policy
+        results_state, session.has_results, now, policy
     ):
         tasks.append(results)
     if session.kind in STANDINGS_KINDS and _checkpoint_due(
@@ -150,6 +161,11 @@ def _due_for_session(now, race, session, states, durations, policy) -> list[Sync
     ):
         tasks.append(standings)
     return tasks
+
+
+def _checkpoints(end: datetime, policy: SyncPolicy) -> list[datetime]:
+    offsets = [end + offset for offset in policy.checkpoint_offsets]
+    return [*offsets, _next_morning(end, policy.next_day_hour_utc)]
 
 
 def _next_morning(end: datetime, hour: int) -> datetime:
@@ -163,13 +179,37 @@ def _checkpoint_due(state: TaskState, checkpoints: Sequence[datetime], now: date
     return any(c <= now and (attempt is None or attempt < c) for c in checkpoints)
 
 
-def _missing_retry_due(state, session, now, policy) -> bool:
+def _missing_retry_due(state, has_data, now, policy) -> bool:
     attempt = state.last_attempt_at
-    return (
-        not session.has_results
-        and attempt is not None
-        and now - attempt >= policy.missing_retry_interval
-    )
+    return not has_data and attempt is not None and now - attempt >= policy.missing_retry_interval
+
+
+def _telemetry_ends(race, durations, policy) -> Iterator[tuple[str, datetime]]:
+    starts = {s.kind: s.starts_at for s in race.sessions if s.starts_at}
+    for kind in TELEMETRY_KINDS:
+        if kind in starts:
+            duration = durations.get(kind, durations[SessionKind.QUALIFYING])
+            yield kind.value, starts[kind] + duration
+    if sprint_anchor := starts.get(SessionKind.SPRINT_QUALIFYING):
+        yield PRACTICE_SESSIONS[0], sprint_anchor - policy.sprint_practice_lead
+    elif anchor := starts.get(SessionKind.QUALIFYING):
+        for session_type, lead in zip(PRACTICE_SESSIONS, policy.practice_leads, strict=True):
+            yield session_type, anchor - lead
+
+
+def _telemetry_tasks(now, races, states, durations, policy) -> list[SyncTask]:
+    tasks = []
+    for race in (race for race in races if not race.cancelled):
+        for session_type, end in _telemetry_ends(race, durations, policy):
+            if not end + min(policy.checkpoint_offsets) <= now <= end + policy.session_window:
+                continue
+            task = make_task(TaskKind.TELEMETRY, race.season, race.round, session_type=session_type)
+            state = _state(states, task)
+            if _checkpoint_due(state, _checkpoints(end, policy), now) or _missing_retry_due(
+                state, session_type in race.telemetry, now, policy
+            ):
+                tasks.append(task)
+    return tasks
 
 
 def _race_end(race: RaceView, durations: Mapping[SessionKind, timedelta]) -> datetime | None:
@@ -198,6 +238,14 @@ def _full_resync_tasks(now, races, states, policy) -> list[SyncTask]:
     last_success = _state(states, task).last_success_at
     due = last_success is not None and now - last_success >= policy.full_resync_interval
     return [task] if due else []
+
+
+def _model_tasks(now, states, policy) -> list[SyncTask]:
+    interval = policy.model_refresh_interval
+    if interval is None:
+        return []
+    task = make_task(TaskKind.MODEL_REFRESH)
+    return [task] if _is_stale(_state(states, task), now, interval) else []
 
 
 def _finalize(tasks: list[SyncTask]) -> list[SyncTask]:

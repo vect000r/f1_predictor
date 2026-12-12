@@ -50,8 +50,8 @@ export default function DriversPage() {
   else if (season !== undefined) body = <SeasonDrivers season={season} />
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b-[3px] border-double border-jet pb-4">
+    <div className="flex flex-col gap-10 md:gap-12">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b-[3px] border-double border-jet pb-6">
         <div>
           {season !== undefined && <Kicker>Season {season}</Kicker>}
           <h1 className="text-[44px] font-black leading-[0.95] tracking-[-0.03em] md:text-[76px]">

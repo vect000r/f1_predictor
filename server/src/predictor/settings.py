@@ -28,6 +28,16 @@ class Settings(BaseSettings):
     sprint_duration_minutes: int = 60
     race_duration_minutes: int = 120
     race_form_window: PositiveInt = 5
+    model_dir: Path = Path("./var/models")
+    model_release_repo: str = "vect000r/f1_predictor"
+    model_refresh_hours: PositiveInt = 24
+    model_max_bytes: PositiveInt = 60_000_000
+    ml_history_start: PositiveInt = 1996
+    jolpica_dump_url: str = "https://api.jolpi.ca/data/dumps/download/"
+    ml_dump_max_bytes: PositiveInt = 100_000_000
+    ml_era_start_years: list[int] = [1998, 2009, 2014, 2017, 2022, 2026]
+    ml_form_half_life_races: PositiveFloat = 6
+    ml_simulations: PositiveInt = 10_000
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
     @field_validator("log_level", mode="before")

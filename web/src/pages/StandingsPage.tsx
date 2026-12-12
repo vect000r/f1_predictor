@@ -10,6 +10,7 @@ import Reveal from '../components/motion/Reveal'
 import ConstructorStandingsTable from '../components/standings/ConstructorStandingsTable'
 import DriverStandingsTable from '../components/standings/DriverStandingsTable'
 import PointsChart from '../components/standings/PointsChart'
+import TitleOddsChart from '../components/standings/TitleOddsChart'
 import Empty from '../components/states/Empty'
 import ErrorMessage from '../components/states/ErrorMessage'
 import Loading from '../components/states/Loading'
@@ -21,8 +22,8 @@ const EMPTY_TEXT = 'Standings appear after the first race.'
 
 function Frame({ kicker, children }: { kicker?: string; children: ReactNode }) {
   return (
-    <div className="space-y-6">
-      <header className="border-b-[3px] border-double border-jet pb-4">
+    <div className="space-y-10 md:space-y-12">
+      <header className="border-b-[3px] border-double border-jet pb-6">
         {kicker && <Kicker>{kicker}</Kicker>}
         <h1 className="text-[44px] font-black leading-[0.95] tracking-[-0.03em] md:text-[76px]">
           Standings
@@ -83,6 +84,9 @@ export default function StandingsPage() {
       <>
         <Reveal>
           <PointsChart season={season} />
+        </Reveal>
+        <Reveal delay={0.1} className="empty:hidden">
+          <TitleOddsChart season={season} />
         </Reveal>
         <Reveal delay={0.2}>
           <RuledColumns>

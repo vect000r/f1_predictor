@@ -84,13 +84,13 @@ describe('motion wrappers with motion allowed', () => {
     expect(screen.getByRole('heading', { name: 'A title settled' })).toBeInTheDocument()
   })
 
-  it('reveals content and starts the number ticker at zero', () => {
+  it('reveals content and shows the real value before the number ticker runs', () => {
     render(
       <Reveal>
         <Stat value={42} />
       </Reveal>,
     )
 
-    expect(screen.getByText('0')).toBeInTheDocument()
+    expect(screen.getByText('42')).toBeInTheDocument()
   })
 })
