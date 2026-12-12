@@ -80,4 +80,11 @@ describe('Footer', () => {
 
     expect(screen.getByRole('link', { name: 'About this site' })).toHaveAttribute('href', '/about')
   })
+
+  it('groups the links under pages, data and author headings', () => {
+    renderWithProviders(<Footer />)
+
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent)
+    expect(headings).toEqual(['Pages', 'Data', 'Author'])
+  })
 })
