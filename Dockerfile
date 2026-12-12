@@ -1,4 +1,4 @@
-FROM node:26.12-slim AS web-build
+FROM node:26.14-slim AS web-build
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
